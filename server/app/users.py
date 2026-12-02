@@ -16,6 +16,7 @@ from fastapi import (
     APIRouter,
     Depends,
     Request,
+    Response,
 )
 
 from .auth import (
@@ -38,6 +39,7 @@ from .errors import (
     read_json_body,
     string_field,
     validation_error,
+    conflict,
 )
 
 
@@ -839,4 +841,202 @@ async def update_teacher(
 
     return json_response(
         user_to_json(updated)
+    )
+
+# ---------------------------------------------------------
+# Delete student
+# ---------------------------------------------------------
+
+
+@router.delete(
+    "/admin/students/{student_id}"
+)
+async def delete_student(
+    student_id: int,
+    admin_id: int = Depends(
+        require_admin
+    ),
+):
+    student = _find_user(
+        student_id,
+        "student",
+    )
+
+    if student is None:
+        raise not_found(
+            "Student not found"
+        )
+
+    conn.execute(
+        "BEGIN"
+    )
+
+    try:
+        conn.execute(
+            """
+            DELETE FROM assignment_recipients
+            WHERE student_id = ?
+            """,
+            (
+                student_id,
+            ),
+        )
+
+        conn.execute(
+            """
+            DELETE FROM notes
+            WHERE user_id = ?
+            """,
+            (
+                student_id,
+            ),
+        )
+
+        conn.execute(
+            """
+            DELETE FROM files
+            WHERE user_id = ?
+            """,
+            (
+                student_id,
+            ),
+        )
+
+        conn.execute(
+            """
+            DELETE FROM assignments
+            WHERE user_id = ?
+              AND teacher_id IS NULL
+            """,
+            (
+                student_id,
+            ),
+        )
+
+        conn.execute(
+            """
+            DELETE FROM courses
+            WHERE user_id = ?
+              AND teacher_id IS NULL
+            """,
+            (
+                student_id,
+            ),
+        )
+
+        conn.execute(
+            """
+            DELETE FROM users
+            WHERE id = ?
+              AND role = 'student'
+            """,
+            (
+                student_id,
+            ),
+        )
+
+        conn.execute(
+            "COMMIT"
+        )
+
+    except Exception:
+        conn.execute(
+            "ROLLBACK"
+        )
+
+        raise
+
+    return Response(
+        status_code=204
+    )
+
+
+# ---------------------------------------------------------
+# Delete teacher
+# ---------------------------------------------------------
+
+
+@router.delete(
+    "/admin/teachers/{teacher_id}"
+)
+async def delete_teacher(
+    teacher_id: int,
+    admin_id: int = Depends(
+        require_admin
+    ),
+):
+    teacher = _find_user(
+        teacher_id,
+        "teacher",
+    )
+
+    if teacher is None:
+        raise not_found(
+            "Teacher not found"
+        )
+
+    course_count = conn.execute(
+        """
+        SELECT COUNT(*) AS total
+        FROM courses
+        WHERE teacher_id = ?
+        """,
+        (
+            teacher_id,
+        ),
+    ).fetchone()["total"]
+
+    assignment_count = conn.execute(
+        """
+        SELECT COUNT(*) AS total
+        FROM assignments
+        WHERE teacher_id = ?
+        """,
+        (
+            teacher_id,
+        ),
+    ).fetchone()["total"]
+
+    if (
+        course_count > 0
+        or assignment_count > 0
+    ):
+        raise conflict(
+            "TEACHER_IN_USE",
+            "The teacher cannot be deleted while courses or assignments use this account",
+        )
+
+    conn.execute(
+        """
+        DELETE FROM notes
+        WHERE user_id = ?
+        """,
+        (
+            teacher_id,
+        ),
+    )
+
+    conn.execute(
+        """
+        DELETE FROM files
+        WHERE user_id = ?
+        """,
+        (
+            teacher_id,
+        ),
+    )
+
+    conn.execute(
+        """
+        DELETE FROM users
+        WHERE id = ?
+          AND role = 'teacher'
+        """,
+        (
+            teacher_id,
+        ),
+    )
+
+    return Response(
+        status_code=204
     )

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'data/api_config.dart';
 import 'data/auth_api.dart';
+import 'data/http_admin_repository.dart';
 import 'data/http_assignment_repository.dart';
 import 'data/http_course_repository.dart';
 import 'data/http_group_repository.dart';
@@ -12,6 +13,7 @@ import 'data/http_teacher_repository.dart';
 import 'data/http_user_repository.dart';
 import 'data/token_store.dart';
 
+import 'models/admin_model.dart';
 import 'models/assignment_model.dart';
 import 'models/course_model.dart';
 import 'models/group_model.dart';
@@ -80,6 +82,12 @@ Future<void> main() async {
     onUnauthorized: onUnauthorized,
   );
 
+  final adminRepository = HttpAdminRepository(
+    apiBaseUrl,
+    tokens,
+    onUnauthorized: onUnauthorized,
+  );
+
   runApp(
     MultiProvider(
       providers: [
@@ -138,6 +146,8 @@ Future<void> main() async {
         ChangeNotifierProvider(create: (_) => TeacherModel(teacherRepository)),
 
         ChangeNotifierProvider(create: (_) => GroupModel(groupRepository)),
+
+        ChangeNotifierProvider(create: (_) => AdminModel(adminRepository)),
       ],
       child: const EduPlanApp(),
     ),

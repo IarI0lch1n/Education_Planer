@@ -224,7 +224,8 @@ def user_to_json(
               name,
               faculty,
               department,
-              study_year
+              study_year,
+              admission_year
             FROM groups
             WHERE id = ?
             """,
@@ -243,6 +244,9 @@ def user_to_json(
                 ),
                 "studyYear": (
                     group["study_year"]
+                ),
+                "admissionYear": (
+                    group["admission_year"]
                 ),
             }
 

@@ -32,7 +32,8 @@ CREATE TABLE IF NOT EXISTS groups (
   faculty     TEXT    NOT NULL,
   department  TEXT    NOT NULL,
   study_year  INTEGER NOT NULL,
-  created_at  TEXT    NOT NULL
+  created_at  TEXT    NOT NULL,
+  admission_year INTEGER NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS users (
@@ -263,6 +264,15 @@ _ensure_column(
     "department TEXT NOT NULL DEFAULT ''",
 )
 
+# ---------------------------------------------------------
+# Group migration
+# ---------------------------------------------------------
+
+
+_ensure_column(
+    "groups",
+    "admission_year INTEGER",
+)
 
 # ---------------------------------------------------------
 # Course migration

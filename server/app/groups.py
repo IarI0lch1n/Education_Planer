@@ -1,15 +1,8 @@
-# EduPlan student groups.
-#
-# Reading groups:
-#   authenticated users
-#
-# Creating/editing groups:
-#   admin only
-
 from fastapi import (
     APIRouter,
     Depends,
     Request,
+    Response,
 )
 
 from .auth import (
@@ -42,12 +35,15 @@ def _group_to_json(
         "id": row["id"],
         "name": row["name"],
         "faculty": row["faculty"],
-        "department": (
-            row["department"]
-        ),
-        "studyYear": (
-            row["study_year"]
-        ),
+        "department": row[
+            "department"
+        ],
+        "studyYear": row[
+            "study_year"
+        ],
+        "admissionYear": row[
+            "admission_year"
+        ],
     }
 
 
@@ -65,8 +61,30 @@ def _study_year_field(
         or value > 6
     ):
         raise validation_error(
-            "studyYear must be "
-            "between 1 and 6"
+            "studyYear must be between 1 and 6"
+        )
+
+    return value
+
+
+def _admission_year_field(
+    body,
+):
+    value = body.get(
+        "admissionYear"
+    )
+
+    if value is None:
+        return None
+
+    if (
+        not isinstance(value, int)
+        or isinstance(value, bool)
+        or value < 2000
+        or value > 2100
+    ):
+        raise validation_error(
+            "admissionYear must be between 2000 and 2100"
         )
 
     return value
@@ -94,6 +112,12 @@ def _read_group_fields(
         _study_year_field(body)
     )
 
+    admission_year = (
+        _admission_year_field(
+            body
+        )
+    )
+
     if name is None:
         raise validation_error(
             "name is required"
@@ -114,6 +138,7 @@ def _read_group_fields(
         faculty,
         department,
         study_year,
+        admission_year,
     )
 
 
@@ -159,7 +184,9 @@ async def get_group(
         FROM groups
         WHERE id = ?
         """,
-        (group_id,),
+        (
+            group_id,
+        ),
     ).fetchone()
 
     if row is None:
@@ -195,6 +222,7 @@ async def create_group(
         faculty,
         department,
         study_year,
+        admission_year,
     ) = _read_group_fields(
         body
     )
@@ -205,14 +233,15 @@ async def create_group(
         FROM groups
         WHERE name = ?
         """,
-        (name,),
+        (
+            name,
+        ),
     ).fetchone()
 
     if existing is not None:
         raise conflict(
             "GROUP_EXISTS",
-            "A group with this name "
-            "already exists",
+            "A group with this name already exists",
         )
 
     cursor = conn.execute(
@@ -222,15 +251,17 @@ async def create_group(
           faculty,
           department,
           study_year,
+          admission_year,
           created_at
         )
-        VALUES (?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?)
         """,
         (
             name,
             faculty,
             department,
             study_year,
+            admission_year,
             now_iso(),
         ),
     )
@@ -241,7 +272,9 @@ async def create_group(
         FROM groups
         WHERE id = ?
         """,
-        (cursor.lastrowid,),
+        (
+            cursor.lastrowid,
+        ),
     ).fetchone()
 
     return json_response(
@@ -266,7 +299,9 @@ async def update_group(
         FROM groups
         WHERE id = ?
         """,
-        (group_id,),
+        (
+            group_id,
+        ),
     ).fetchone()
 
     if current is None:
@@ -288,6 +323,7 @@ async def update_group(
         faculty,
         department,
         study_year,
+        admission_year,
     ) = _read_group_fields(
         body
     )
@@ -308,8 +344,7 @@ async def update_group(
     if duplicate is not None:
         raise conflict(
             "GROUP_EXISTS",
-            "A group with this name "
-            "already exists",
+            "A group with this name already exists",
         )
 
     conn.execute(
@@ -319,7 +354,8 @@ async def update_group(
           name = ?,
           faculty = ?,
           department = ?,
-          study_year = ?
+          study_year = ?,
+          admission_year = ?
         WHERE id = ?
         """,
         (
@@ -327,6 +363,7 @@ async def update_group(
             faculty,
             department,
             study_year,
+            admission_year,
             group_id,
         ),
     )
@@ -337,9 +374,86 @@ async def update_group(
         FROM groups
         WHERE id = ?
         """,
-        (group_id,),
+        (
+            group_id,
+        ),
     ).fetchone()
 
     return json_response(
         _group_to_json(updated)
+    )
+
+
+@router.delete(
+    "/admin/groups/{group_id}"
+)
+async def delete_group(
+    group_id: int,
+    admin_id: int = Depends(
+        require_admin
+    ),
+):
+    group = conn.execute(
+        """
+        SELECT *
+        FROM groups
+        WHERE id = ?
+        """,
+        (
+            group_id,
+        ),
+    ).fetchone()
+
+    if group is None:
+        raise not_found(
+            "Group not found"
+        )
+
+    student_count = conn.execute(
+        """
+        SELECT COUNT(*) AS total
+        FROM users
+        WHERE role = 'student'
+          AND group_id = ?
+        """,
+        (
+            group_id,
+        ),
+    ).fetchone()["total"]
+
+    if student_count > 0:
+        raise conflict(
+            "GROUP_IN_USE",
+            "The group cannot be deleted while students belong to it",
+        )
+
+    course_count = conn.execute(
+        """
+        SELECT COUNT(*) AS total
+        FROM course_groups
+        WHERE group_id = ?
+        """,
+        (
+            group_id,
+        ),
+    ).fetchone()["total"]
+
+    if course_count > 0:
+        raise conflict(
+            "GROUP_IN_USE",
+            "The group cannot be deleted while courses use it",
+        )
+
+    conn.execute(
+        """
+        DELETE FROM groups
+        WHERE id = ?
+        """,
+        (
+            group_id,
+        ),
+    )
+
+    return Response(
+        status_code=204
     )

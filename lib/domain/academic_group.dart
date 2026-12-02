@@ -3,7 +3,9 @@ class AcademicGroup {
   final String name;
   final String faculty;
   final String department;
+
   final int studyYear;
+  final int? admissionYear;
 
   const AcademicGroup({
     required this.id,
@@ -11,6 +13,7 @@ class AcademicGroup {
     required this.faculty,
     required this.department,
     required this.studyYear,
+    required this.admissionYear,
   });
 
   factory AcademicGroup.fromJson(Map<String, dynamic> json) {
@@ -20,6 +23,7 @@ class AcademicGroup {
       faculty: json['faculty'] as String,
       department: json['department'] as String,
       studyYear: json['studyYear'] as int,
+      admissionYear: json['admissionYear'] as int?,
     );
   }
 }

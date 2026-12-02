@@ -85,13 +85,36 @@ class _LoginScreenState extends State<LoginScreen> {
           return;
         }
 
+        final courseModel = context.read<CourseModel>();
+
+        final scheduleModel = context.read<ScheduleModel>();
+
         final assignmentModel = context.read<AssignmentModel>();
 
+        // Administrator uses a separate desktop admin interface.
+        // Mobile study data is not required for this role.
+        if (user.isAdmin) {
+          courseModel.clear();
+          scheduleModel.clear();
+          assignmentModel.clear();
+
+          setState(() {
+            _busy = false;
+          });
+
+          context.go('/admin');
+
+          return;
+        }
+
+        // Student and teacher both need courses and schedule.
         final futures = <Future<void>>[
-          context.read<CourseModel>().load(),
-          context.read<ScheduleModel>().loadCurrent(),
+          courseModel.load(),
+          scheduleModel.loadCurrent(),
         ];
 
+        // Both student and teacher use assignments,
+        // but the backend returns role-specific data.
         if (user.isStudent || user.isTeacher) {
           futures.add(assignmentModel.load());
         } else {
