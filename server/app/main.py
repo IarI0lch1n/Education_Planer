@@ -3,10 +3,6 @@
 # One application process.
 # One SQLite database.
 # Multiple internal modules.
-#
-# Start:
-#
-#   python -m app.main
 
 import os
 
@@ -34,6 +30,7 @@ from . import (
     files,
     groups,
     notes,
+    schedule,
     users,
 )
 
@@ -65,34 +62,34 @@ async def health():
 
 
 # --------------------------------------------------
-# Routers
+# Monolith modules
 # --------------------------------------------------
 
-# Authentication
 app.include_router(
     auth.router
 )
 
-# University users
 app.include_router(
     users.router
 )
 
-# Student groups
 app.include_router(
     groups.router
 )
 
-# EduPlan domain
 app.include_router(
     courses.router
+)
+
+app.include_router(
+    schedule.router
 )
 
 app.include_router(
     assignments.router
 )
 
-# Previous template modules
+# Previous PAM template modules.
 app.include_router(
     notes.router
 )
@@ -125,7 +122,7 @@ app.add_middleware(
 
 
 # --------------------------------------------------
-# Error handling
+# Errors
 # --------------------------------------------------
 
 
