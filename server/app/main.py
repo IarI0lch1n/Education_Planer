@@ -1,18 +1,28 @@
-# PAM backend template - Python/FastAPI port.
+# EduPlan monolithic backend.
+#
+# One application process.
+# One SQLite database.
+# Multiple internal modules.
 #
 # Start:
-#   pip install -r requirements.txt
-#   python -m app.main
 #
-# Env:
-#   PORT (default 8080)
-#   JWT_SECRET (default dev-secret-change-me)
+#   python -m app.main
 
 import os
 
-from fastapi import FastAPI, Request
-from fastapi.exceptions import RequestValidationError
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi import (
+    FastAPI,
+    Request,
+)
+
+from fastapi.exceptions import (
+    RequestValidationError,
+)
+
+from fastapi.middleware.cors import (
+    CORSMiddleware,
+)
+
 from starlette.exceptions import (
     HTTPException as StarletteHTTPException,
 )
@@ -22,23 +32,34 @@ from . import (
     auth,
     courses,
     files,
+    groups,
     notes,
+    users,
 )
-from .errors import ApiError, json_response
+
+from .errors import (
+    ApiError,
+    json_response,
+)
 
 
 app = FastAPI(
-    title="PAM Backend Template",
+    title="EduPlan Monolith",
     docs_url=None,
     redoc_url=None,
 )
 
 
-@app.get("/health")
+@app.get(
+    "/health"
+)
 async def health():
     return json_response(
         {
             "status": "ok",
+            "application": (
+                "EduPlan Monolith"
+            ),
         }
     )
 
@@ -47,17 +68,44 @@ async def health():
 # Routers
 # --------------------------------------------------
 
-# Original professor template routes.
-app.include_router(auth.router)
-app.include_router(notes.router)
-app.include_router(files.router)
+# Authentication
+app.include_router(
+    auth.router
+)
 
-# EduPlan routes.
-app.include_router(courses.router)
-app.include_router(assignments.router)
+# University users
+app.include_router(
+    users.router
+)
+
+# Student groups
+app.include_router(
+    groups.router
+)
+
+# EduPlan domain
+app.include_router(
+    courses.router
+)
+
+app.include_router(
+    assignments.router
+)
+
+# Previous template modules
+app.include_router(
+    notes.router
+)
+
+app.include_router(
+    files.router
+)
 
 
-# Permissive CORS for laboratory usage.
+# --------------------------------------------------
+# CORS
+# --------------------------------------------------
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -81,21 +129,13 @@ app.add_middleware(
 # --------------------------------------------------
 
 
-@app.exception_handler(ApiError)
+@app.exception_handler(
+    ApiError
+)
 async def api_error_handler(
     request: Request,
     exc: ApiError,
 ):
-    """
-    ApiError is converted to the standard contract:
-
-    {
-      "error": {
-        "code": "...",
-        "message": "..."
-      }
-    }
-    """
     return exc.to_response()
 
 
@@ -106,14 +146,11 @@ async def http_exception_handler(
     request: Request,
     exc: StarletteHTTPException,
 ):
-    """
-    FastAPI errors are also converted
-    to the same standard error envelope.
-    """
     code = {
         401: "UNAUTHORIZED",
+        403: "FORBIDDEN",
         404: "NOT_FOUND",
-        409: "EMAIL_TAKEN",
+        409: "CONFLICT",
     }.get(
         exc.status_code,
         "VALIDATION_ERROR",
@@ -143,15 +180,15 @@ async def request_validation_handler(
     request: Request,
     exc: RequestValidationError,
 ):
-    """
-    Typed parameter failures return 400
-    instead of FastAPI's default 422.
-    """
     return json_response(
         {
             "error": {
-                "code": "VALIDATION_ERROR",
-                "message": "Invalid request",
+                "code": (
+                    "VALIDATION_ERROR"
+                ),
+                "message": (
+                    "Invalid request"
+                ),
             }
         },
         status=400,
@@ -161,6 +198,7 @@ async def request_validation_handler(
 # --------------------------------------------------
 # Start
 # --------------------------------------------------
+
 
 if __name__ == "__main__":
     import uvicorn
@@ -173,7 +211,7 @@ if __name__ == "__main__":
     )
 
     print(
-        "Backend listening on "
+        "EduPlan monolith listening on "
         f"http://localhost:{port}"
     )
 
