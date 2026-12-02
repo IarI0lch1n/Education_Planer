@@ -15,6 +15,7 @@ class HttpAssignmentRepository implements AssignmentRepository {
 
   final String baseUrl;
   final TokenStore tokens;
+
   final void Function()? onUnauthorized;
 
   static const _timeout = Duration(seconds: 8);
@@ -64,9 +65,17 @@ class HttpAssignmentRepository implements AssignmentRepository {
         return Err(apiMessage(response));
       }
 
-      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final decoded = jsonDecode(response.body);
 
-      final items = data['items'] as List<dynamic>;
+      if (decoded is! Map<String, dynamic>) {
+        return const Err('Ответ сервера имеет неверный формат');
+      }
+
+      final items = decoded['items'];
+
+      if (items is! List<dynamic>) {
+        return const Err('Ответ сервера имеет неверный формат');
+      }
 
       final assignments = items
           .map((item) => Assignment.fromJson(item as Map<String, dynamic>))
@@ -101,9 +110,13 @@ class HttpAssignmentRepository implements AssignmentRepository {
         return Err(apiMessage(response));
       }
 
-      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final decoded = jsonDecode(response.body);
 
-      return Ok(Assignment.fromJson(data));
+      if (decoded is! Map<String, dynamic>) {
+        return const Err('Ответ сервера имеет неверный формат');
+      }
+
+      return Ok(Assignment.fromJson(decoded));
     } on SocketException {
       return const Err('Нет сети — повторите попытку');
     } on TimeoutException {
@@ -116,6 +129,49 @@ class HttpAssignmentRepository implements AssignmentRepository {
       return const Err('Нет сети — повторите попытку');
     }
   }
+
+  @override
+  Future<Result<Assignment>> completeAssignment(int id) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/assignments/$id/complete'),
+            headers: await _headers(),
+          )
+          .timeout(_timeout);
+
+      if (response.statusCode == 401) {
+        return Err(await _sessionDied());
+      }
+
+      if (response.statusCode != 200) {
+        return Err(apiMessage(response));
+      }
+
+      final decoded = jsonDecode(response.body);
+
+      if (decoded is! Map<String, dynamic>) {
+        return const Err('Ответ сервера имеет неверный формат');
+      }
+
+      return Ok(Assignment.fromJson(decoded));
+    } on SocketException {
+      return const Err('Нет сети — повторите попытку');
+    } on TimeoutException {
+      return const Err('Сервер не отвечает');
+    } on FormatException {
+      return const Err('Ответ не тот, что обещан');
+    } on TypeError {
+      return const Err('Ответ не тот, что обещан');
+    } on http.ClientException {
+      return const Err('Нет сети — повторите попытку');
+    }
+  }
+
+  // -------------------------------------------------
+  // Legacy Lab 5 operations.
+  // Kept for compatibility.
+  // -------------------------------------------------
 
   @override
   Future<Result<Assignment>> createAssignment(Assignment assignment) async {
@@ -136,9 +192,13 @@ class HttpAssignmentRepository implements AssignmentRepository {
         return Err(apiMessage(response));
       }
 
-      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final decoded = jsonDecode(response.body);
 
-      return Ok(Assignment.fromJson(data));
+      if (decoded is! Map<String, dynamic>) {
+        return const Err('Ответ сервера имеет неверный формат');
+      }
+
+      return Ok(Assignment.fromJson(decoded));
     } on SocketException {
       return const Err('Нет сети — повторите попытку');
     } on TimeoutException {
@@ -171,9 +231,13 @@ class HttpAssignmentRepository implements AssignmentRepository {
         return Err(apiMessage(response));
       }
 
-      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final decoded = jsonDecode(response.body);
 
-      return Ok(Assignment.fromJson(data));
+      if (decoded is! Map<String, dynamic>) {
+        return const Err('Ответ сервера имеет неверный формат');
+      }
+
+      return Ok(Assignment.fromJson(decoded));
     } on SocketException {
       return const Err('Нет сети — повторите попытку');
     } on TimeoutException {
@@ -205,8 +269,6 @@ class HttpAssignmentRepository implements AssignmentRepository {
         return Err(apiMessage(response));
       }
 
-      // Important:
-      // 204 has no body, so do NOT jsonDecode it.
       return const Ok<void>(null);
     } on SocketException {
       return const Err('Нет сети — повторите попытку');

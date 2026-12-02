@@ -15,4 +15,6 @@ abstract class AssignmentRepository {
   Future<Result<Assignment>> updateAssignment(Assignment assignment);
 
   Future<Result<void>> deleteAssignment(int id);
+
+  Future<Result<Assignment>> completeAssignment(int id);
 }

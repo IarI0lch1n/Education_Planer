@@ -22,23 +22,32 @@ class AssignmentModel extends ChangeNotifier {
 
   List<Assignment> _assignments = const [];
 
+  final Set<int> _completingIds = {};
+
   bool get isLoading => _isLoading;
+
   bool get isLoadingMore => _isLoadingMore;
+
   bool get hasMore => _hasMore;
 
   String? get error => _error;
+
   String get search => _search;
 
-  List<Assignment> get assignments {
-    return List.unmodifiable(_assignments);
-  }
+  List<Assignment> get assignments => List.unmodifiable(_assignments);
 
   int get count => _assignments.length;
 
   int get completedCount {
-    return _assignments
-        .where((assignment) => assignment.status == 'Completed')
-        .length;
+    return _assignments.where((assignment) => assignment.isCompleted).length;
+  }
+
+  int get remainingCount {
+    return count - completedCount;
+  }
+
+  bool isCompleting(int id) {
+    return _completingIds.contains(id);
   }
 
   Assignment? byId(int id) {
@@ -63,8 +72,10 @@ class AssignmentModel extends ChangeNotifier {
     }
 
     _page = 1;
+
     _isLoading = true;
     _isLoadingMore = false;
+
     _error = null;
 
     notifyListeners();
@@ -85,6 +96,7 @@ class AssignmentModel extends ChangeNotifier {
 
       case Err<List<Assignment>>(message: final message):
         _hasMore = false;
+
         _error = message;
     }
 
@@ -127,6 +139,54 @@ class AssignmentModel extends ChangeNotifier {
 
     notifyListeners();
   }
+
+  Future<String?> complete(int id) async {
+    final assignment = byId(id);
+
+    if (assignment == null) {
+      return 'Assignment not found';
+    }
+
+    if (assignment.isCompleted) {
+      return null;
+    }
+
+    if (_completingIds.contains(id)) {
+      return null;
+    }
+
+    _completingIds.add(id);
+
+    notifyListeners();
+
+    final result = await _repository.completeAssignment(id);
+
+    String? error;
+
+    switch (result) {
+      case Ok<Assignment>(value: final updated):
+        final index = _assignments.indexWhere((item) => item.id == updated.id);
+
+        if (index != -1) {
+          final items = [..._assignments];
+
+          items[index] = updated;
+
+          _assignments = items;
+        }
+
+      case Err<Assignment>(message: final message):
+        error = message;
+    }
+
+    _completingIds.remove(id);
+
+    notifyListeners();
+
+    return error;
+  }
+
+  // Legacy methods kept for Lab 5 compatibility.
 
   Future<String?> add(Assignment draft) async {
     final result = await _repository.createAssignment(draft);
@@ -193,7 +253,10 @@ class AssignmentModel extends ChangeNotifier {
     _search = '';
 
     _page = 1;
+
     _assignments = const [];
+
+    _completingIds.clear();
 
     notifyListeners();
   }

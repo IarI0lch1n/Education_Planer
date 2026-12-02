@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../models/assignment_model.dart';
 import '../models/course_model.dart';
+import '../models/user_model.dart';
 import '../widgets/assignment_card.dart';
 import '../widgets/error_view.dart';
 
@@ -11,10 +12,26 @@ class CourseDetailsScreen extends StatelessWidget {
 
   const CourseDetailsScreen({super.key, required this.id});
 
+  Future<void> _complete(BuildContext context, int assignmentId) async {
+    final error = await context.read<AssignmentModel>().complete(assignmentId);
+
+    if (!context.mounted) {
+      return;
+    }
+
+    if (error != null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final courseModel = context.watch<CourseModel>();
+
     final assignmentModel = context.watch<AssignmentModel>();
+
+    final user = context.watch<UserModel>().user;
 
     if (courseModel.isLoading || assignmentModel.isLoading) {
       return Scaffold(
@@ -59,6 +76,7 @@ class CourseDetailsScreen extends StatelessWidget {
     final assignments = assignmentModel.forCourse(course.id);
 
     final theme = Theme.of(context);
+
     final colorScheme = theme.colorScheme;
 
     return Scaffold(
@@ -70,7 +88,7 @@ class CourseDetailsScreen extends StatelessWidget {
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               color: colorScheme.primaryContainer,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(20),
             ),
             child: Row(
               children: [
@@ -78,7 +96,7 @@ class CourseDetailsScreen extends StatelessWidget {
                   radius: 28,
                   backgroundColor: colorScheme.primary,
                   child: Text(
-                    course.name.substring(0, 1),
+                    course.name.substring(0, 1).toUpperCase(),
                     style: theme.textTheme.titleLarge?.copyWith(
                       color: colorScheme.onPrimary,
                       fontWeight: FontWeight.bold,
@@ -96,9 +114,12 @@ class CourseDetailsScreen extends StatelessWidget {
                         course.name,
                         style: theme.textTheme.titleLarge?.copyWith(
                           color: colorScheme.onPrimaryContainer,
+                          fontWeight: FontWeight.bold,
                         ),
                       ),
+
                       const SizedBox(height: 4),
+
                       Text(
                         '${course.weekday} · ${course.startTime}',
                         style: theme.textTheme.bodyMedium?.copyWith(
@@ -128,19 +149,25 @@ class CourseDetailsScreen extends StatelessWidget {
                     label: 'Teacher',
                     value: course.teacher,
                   ),
+
                   const Divider(height: 24),
+
                   _InfoRow(
                     icon: Icons.location_on_outlined,
                     label: 'Room',
                     value: course.room,
                   ),
+
                   const Divider(height: 24),
+
                   _InfoRow(
                     icon: Icons.calendar_today_outlined,
                     label: 'Day',
                     value: course.weekday,
                   ),
+
                   const Divider(height: 24),
+
                   _InfoRow(
                     icon: Icons.schedule,
                     label: 'Time',
@@ -158,6 +185,7 @@ class CourseDetailsScreen extends StatelessWidget {
               Expanded(
                 child: Text('Assignments', style: theme.textTheme.titleLarge),
               ),
+
               Text(
                 '${assignments.length}',
                 style: theme.textTheme.titleMedium?.copyWith(
@@ -179,7 +207,9 @@ class CourseDetailsScreen extends StatelessWidget {
                       Icons.assignment_outlined,
                       color: colorScheme.onSurfaceVariant,
                     ),
+
                     const SizedBox(width: 12),
+
                     Expanded(
                       child: Text(
                         'No assignments for this course.',
@@ -196,7 +226,15 @@ class CourseDetailsScreen extends StatelessWidget {
             ...assignments.map(
               (assignment) => Padding(
                 padding: const EdgeInsets.only(bottom: 10),
-                child: AssignmentCard(assignment: assignment),
+                child: AssignmentCard(
+                  assignment: assignment,
+                  isCompleting: assignmentModel.isCompleting(assignment.id),
+                  onComplete: user?.isStudent == true
+                      ? () {
+                          _complete(context, assignment.id);
+                        }
+                      : null,
+                ),
               ),
             ),
         ],
@@ -219,6 +257,7 @@ class _InfoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+
     final colorScheme = theme.colorScheme;
 
     return Row(
@@ -232,7 +271,9 @@ class _InfoRow extends StatelessWidget {
           ),
           child: Icon(icon, color: colorScheme.onSecondaryContainer),
         ),
+
         const SizedBox(width: 12),
+
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -243,7 +284,9 @@ class _InfoRow extends StatelessWidget {
                   color: colorScheme.onSurfaceVariant,
                 ),
               ),
+
               const SizedBox(height: 2),
+
               Text(
                 value,
                 style: theme.textTheme.bodyLarge?.copyWith(

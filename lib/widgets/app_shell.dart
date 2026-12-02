@@ -38,8 +38,8 @@ class AppShell extends StatelessWidget {
             icon: Consumer<AssignmentModel>(
               builder: (context, model, child) {
                 return Badge(
-                  isLabelVisible: model.count > 0,
-                  label: Text('${model.count}'),
+                  isLabelVisible: model.remainingCount > 0,
+                  label: Text('${model.remainingCount}'),
                   child: child,
                 );
               },
@@ -48,8 +48,8 @@ class AppShell extends StatelessWidget {
             selectedIcon: Consumer<AssignmentModel>(
               builder: (context, model, child) {
                 return Badge(
-                  isLabelVisible: model.count > 0,
-                  label: Text('${model.count}'),
+                  isLabelVisible: model.remainingCount > 0,
+                  label: Text('${model.remainingCount}'),
                   child: child,
                 );
               },

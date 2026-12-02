@@ -3,9 +3,12 @@ class Assignment {
   final int courseId;
 
   final String title;
+  final String description;
   final String deadline;
   final String status;
   final String priority;
+
+  final String? completedAt;
 
   const Assignment({
     required this.id,
@@ -14,6 +17,8 @@ class Assignment {
     required this.deadline,
     required this.status,
     required this.priority,
+    this.description = '',
+    this.completedAt,
   });
 
   factory Assignment.fromJson(Map<String, dynamic> json) {
@@ -42,10 +47,16 @@ class Assignment {
       id: json['id'] as int,
       courseId: json['courseId'] as int,
       title: json['title'] as String,
+      description: (json['description'] ?? '') as String,
       deadline: json['deadline'] as String,
       status: status,
       priority: json['priority'] as String,
+      completedAt: json['completedAt'] as String?,
     );
+  }
+
+  bool get isCompleted {
+    return status == 'Completed';
   }
 
   Map<String, dynamic> toJson() {
@@ -62,17 +73,21 @@ class Assignment {
     int? id,
     int? courseId,
     String? title,
+    String? description,
     String? deadline,
     String? status,
     String? priority,
+    String? completedAt,
   }) {
     return Assignment(
       id: id ?? this.id,
       courseId: courseId ?? this.courseId,
       title: title ?? this.title,
+      description: description ?? this.description,
       deadline: deadline ?? this.deadline,
       status: status ?? this.status,
       priority: priority ?? this.priority,
+      completedAt: completedAt ?? this.completedAt,
     );
   }
 }
