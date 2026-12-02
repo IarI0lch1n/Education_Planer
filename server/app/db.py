@@ -6,10 +6,11 @@
 # - courses;
 # - course <-> group relations;
 # - schedule entries;
-# - assignments.
+# - assignments;
+# - assignment recipients and completion tracking.
 #
-# Legacy Lab 5 course fields are temporarily preserved
-# so the previous contract and conformance suite continue to work.
+# Legacy Lab 5 fields are preserved so previous
+# conformance tests continue to work.
 
 import sqlite3
 
@@ -59,13 +60,12 @@ CREATE TABLE IF NOT EXISTS notes (
 CREATE TABLE IF NOT EXISTS courses (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
 
-  -- Legacy L5 owner.
-  -- Preserved for compatibility with the old contract.
+  -- Legacy Lab 5 owner.
   user_id    INTEGER NOT NULL REFERENCES users (id),
 
   name       TEXT    NOT NULL,
 
-  -- Legacy fields.
+  -- Legacy Lab 5 fields.
   teacher    TEXT    NOT NULL DEFAULT '',
   room       TEXT    NOT NULL DEFAULT '',
   weekday    TEXT    NOT NULL DEFAULT '',
@@ -118,14 +118,42 @@ CREATE TABLE IF NOT EXISTS app_settings (
 );
 
 CREATE TABLE IF NOT EXISTS assignments (
-  id         INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id    INTEGER NOT NULL REFERENCES users (id),
-  course_id  INTEGER NOT NULL REFERENCES courses (id) ON DELETE CASCADE,
-  title      TEXT    NOT NULL,
-  deadline   TEXT    NOT NULL,
-  status     TEXT    NOT NULL,
-  priority   TEXT    NOT NULL,
-  created_at TEXT    NOT NULL
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+
+  -- Legacy Lab 5 owner.
+  -- For final assignments this is the teacher id.
+  user_id     INTEGER NOT NULL REFERENCES users (id),
+
+  course_id   INTEGER NOT NULL REFERENCES courses (id) ON DELETE CASCADE,
+
+  title       TEXT    NOT NULL,
+  deadline    TEXT    NOT NULL,
+
+  -- Legacy field kept for compatibility.
+  status      TEXT    NOT NULL,
+
+  priority    TEXT    NOT NULL,
+
+  -- Final-project fields.
+  teacher_id  INTEGER REFERENCES users (id),
+  description TEXT    NOT NULL DEFAULT '',
+
+  created_at  TEXT    NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS assignment_recipients (
+  assignment_id INTEGER NOT NULL REFERENCES assignments (id) ON DELETE CASCADE,
+  student_id    INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+
+  status        TEXT    NOT NULL DEFAULT 'assigned',
+  completed_at  TEXT,
+
+  created_at    TEXT    NOT NULL,
+
+  PRIMARY KEY (
+    assignment_id,
+    student_id
+  )
 );
 
 CREATE TABLE IF NOT EXISTS files (
@@ -211,7 +239,7 @@ def _ensure_column(
 
 
 # ---------------------------------------------------------
-# Lab 5 -> Final project user migration
+# User migration
 # ---------------------------------------------------------
 
 
@@ -241,7 +269,6 @@ _ensure_column(
 # ---------------------------------------------------------
 
 
-# Existing Lab 5 databases do not have these.
 _ensure_column(
     "courses",
     "code TEXT NOT NULL DEFAULT ''",
@@ -253,7 +280,27 @@ _ensure_column(
 )
 
 
-# Course code should be unique when it is actually set.
+# ---------------------------------------------------------
+# Assignment migration
+# ---------------------------------------------------------
+
+
+_ensure_column(
+    "assignments",
+    "teacher_id INTEGER REFERENCES users(id)",
+)
+
+_ensure_column(
+    "assignments",
+    "description TEXT NOT NULL DEFAULT ''",
+)
+
+
+# ---------------------------------------------------------
+# Indexes
+# ---------------------------------------------------------
+
+
 conn.execute(
     """
     CREATE UNIQUE INDEX IF NOT EXISTS
@@ -284,6 +331,30 @@ conn.execute(
     CREATE INDEX IF NOT EXISTS
     idx_schedule_course_id
     ON schedule_entries(course_id)
+    """
+)
+
+conn.execute(
+    """
+    CREATE INDEX IF NOT EXISTS
+    idx_assignments_teacher_id
+    ON assignments(teacher_id)
+    """
+)
+
+conn.execute(
+    """
+    CREATE INDEX IF NOT EXISTS
+    idx_assignment_recipients_student_id
+    ON assignment_recipients(student_id)
+    """
+)
+
+conn.execute(
+    """
+    CREATE INDEX IF NOT EXISTS
+    idx_assignment_recipients_assignment_id
+    ON assignment_recipients(assignment_id)
     """
 )
 
@@ -364,11 +435,6 @@ def _migrate_demo_student():
 
 
 def _seed_app_settings():
-    """
-    Academic week 1 starts here.
-
-    Later the admin panel will be able to change this value.
-    """
     conn.execute(
         """
         INSERT OR IGNORE INTO app_settings (
@@ -390,12 +456,6 @@ def _seed_app_settings():
 
 
 def _migrate_course_teachers():
-    """
-    Try to connect old Lab 5 courses to a real teacher
-    when the legacy string teacher matches a teacher account.
-
-    Nothing is deleted if there is no match.
-    """
     rows = conn.execute(
         """
         SELECT
@@ -407,7 +467,10 @@ def _migrate_course_teachers():
     ).fetchall()
 
     for course in rows:
-        if course["teacher_id"] is not None:
+        if (
+            course["teacher_id"]
+            is not None
+        ):
             continue
 
         teacher_name = (
@@ -447,13 +510,6 @@ def _migrate_course_teachers():
 
 
 def _migrate_course_groups():
-    """
-    Old courses owned by a student are connected
-    to that student's group.
-
-    This does not create schedule entries.
-    Schedule becomes a separate entity in the final project.
-    """
     rows = conn.execute(
         """
         SELECT
