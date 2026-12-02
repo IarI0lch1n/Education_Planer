@@ -76,8 +76,7 @@ Future<void> main(List<String> args) async {
 
     stdout.writeln('');
 
-    if (!baseSuite.allPassed ||
-        !eduPlanSuite.allPassed) {
+    if (!baseSuite.allPassed || !eduPlanSuite.allPassed) {
       exitCode = 1;
     }
   } finally {
@@ -89,18 +88,15 @@ Future<void> _runBaseContract(
   CheckSuite suite,
   TestContext ctx,
 ) async {
-  final stamp =
-      DateTime.now().microsecondsSinceEpoch;
+  final stamp = DateTime.now().microsecondsSinceEpoch;
 
-  final email =
-      'conformance-$stamp@test.md';
+  final email = 'conformance-$stamp@test.md';
 
   const password = 'parola123';
 
   const name = 'Conformance User';
 
-  final secondEmail =
-      'conformance-second-$stamp@test.md';
+  final secondEmail = 'conformance-second-$stamp@test.md';
 
   http.Response? response;
 
@@ -125,8 +121,7 @@ Future<void> _runBaseContract(
 
       final body = _jsonObject(response!);
 
-      return response!.statusCode == 200 &&
-          body?['status'] == 'ok';
+      return response!.statusCode == 200 && body?['status'] == 'ok';
     },
   );
 
@@ -142,8 +137,7 @@ Future<void> _runBaseContract(
       );
 
       return response!.statusCode == 401 &&
-          _errorCode(response!) ==
-              'UNAUTHORIZED';
+          _errorCode(response!) == 'UNAUTHORIZED';
     },
   );
 
@@ -164,8 +158,7 @@ Future<void> _runBaseContract(
       );
 
       return response!.statusCode == 400 &&
-          _errorCode(response!) ==
-              'VALIDATION_ERROR';
+          _errorCode(response!) == 'VALIDATION_ERROR';
     },
   );
 
@@ -196,8 +189,7 @@ Future<void> _runBaseContract(
 
       final value = body?['token'];
 
-      return value is String &&
-          value.isNotEmpty;
+      return value is String && value.isNotEmpty;
     },
   );
 
@@ -226,8 +218,7 @@ Future<void> _runBaseContract(
         token = value;
       }
 
-      return user['email'] == email &&
-          user['name'] == name;
+      return user['email'] == email && user['name'] == name;
     },
   );
 
@@ -254,8 +245,7 @@ Future<void> _runBaseContract(
   await suite.check(
     'Duplicate registration returns EMAIL_TAKEN',
     () {
-      return _errorCode(response!) ==
-          'EMAIL_TAKEN';
+      return _errorCode(response!) == 'EMAIL_TAKEN';
     },
   );
 
@@ -275,8 +265,7 @@ Future<void> _runBaseContract(
     'Wrong password returns 401 UNAUTHORIZED',
     () {
       return response!.statusCode == 401 &&
-          _errorCode(response!) ==
-              'UNAUTHORIZED';
+          _errorCode(response!) == 'UNAUTHORIZED';
     },
   );
 
@@ -306,8 +295,7 @@ Future<void> _runBaseContract(
 
       final value = body?['token'];
 
-      if (value is! String ||
-          value.isEmpty) {
+      if (value is! String || value.isEmpty) {
         return false;
       }
 
@@ -388,8 +376,7 @@ Future<void> _runBaseContract(
     'Invalid note returns 400 VALIDATION_ERROR',
     () {
       return response!.statusCode == 400 &&
-          _errorCode(response!) ==
-              'VALIDATION_ERROR';
+          _errorCode(response!) == 'VALIDATION_ERROR';
     },
   );
 
@@ -397,11 +384,9 @@ Future<void> _runBaseContract(
   // Create note
   //
 
-  final noteTitle =
-      'Conformance note $stamp';
+  final noteTitle = 'Conformance note $stamp';
 
-  final noteContent =
-      'Initial conformance content';
+  final noteContent = 'Initial conformance content';
 
   response = await ctx.postJson(
     '/notes',
@@ -433,8 +418,7 @@ Future<void> _runBaseContract(
       noteId = id;
 
       return body?['title'] == noteTitle &&
-          body?['content'] ==
-              noteContent &&
+          body?['content'] == noteContent &&
           body?['createdAt'] is String;
     },
   );
@@ -456,8 +440,7 @@ Future<void> _runBaseContract(
       return response!.statusCode == 200 &&
           body?['id'] == noteId &&
           body?['title'] == noteTitle &&
-          body?['content'] ==
-              noteContent;
+          body?['content'] == noteContent;
     },
   );
 
@@ -465,11 +448,9 @@ Future<void> _runBaseContract(
   // Update note
   //
 
-  final updatedTitle =
-      'Updated conformance $stamp';
+  final updatedTitle = 'Updated conformance $stamp';
 
-  final updatedContent =
-      'Updated content';
+  final updatedContent = 'Updated content';
 
   response = await ctx.putJson(
     '/notes/$noteId',
@@ -493,10 +474,8 @@ Future<void> _runBaseContract(
       final body = _jsonObject(response!);
 
       return body?['id'] == noteId &&
-          body?['title'] ==
-              updatedTitle &&
-          body?['content'] ==
-              updatedContent;
+          body?['title'] == updatedTitle &&
+          body?['content'] == updatedContent;
     },
   );
 
@@ -507,8 +486,7 @@ Future<void> _runBaseContract(
   response = await ctx.postJson(
     '/notes',
     {
-      'title':
-          'Second conformance note $stamp',
+      'title': 'Second conformance note $stamp',
       'content': 'Second note',
     },
     token: token,
@@ -521,8 +499,7 @@ Future<void> _runBaseContract(
 
       final id = body?['id'];
 
-      if (response!.statusCode != 201 ||
-          id is! int) {
+      if (response!.statusCode != 201 || id is! int) {
         return false;
       }
 
@@ -565,9 +542,7 @@ Future<void> _runBaseContract(
       }
 
       return items.any(
-        (item) =>
-            item is Map<String, dynamic> &&
-            item['id'] == noteId,
+        (item) => item is Map<String, dynamic> && item['id'] == noteId,
       );
     },
   );
@@ -576,8 +551,7 @@ Future<void> _runBaseContract(
   // Pagination
   //
 
-  final pageOneResponse =
-      await ctx.client.get(
+  final pageOneResponse = await ctx.client.get(
     ctx.uri(
       '/notes',
       {
@@ -591,13 +565,11 @@ Future<void> _runBaseContract(
   await suite.check(
     'Pagination page=1 limit=1 is honored',
     () {
-      final body =
-          _jsonObject(pageOneResponse);
+      final body = _jsonObject(pageOneResponse);
 
       final items = body?['items'];
 
-      return pageOneResponse.statusCode ==
-              200 &&
+      return pageOneResponse.statusCode == 200 &&
           body?['page'] == 1 &&
           body?['limit'] == 1 &&
           body?['total'] is int &&
@@ -607,8 +579,7 @@ Future<void> _runBaseContract(
     },
   );
 
-  final pageTwoResponse =
-      await ctx.client.get(
+  final pageTwoResponse = await ctx.client.get(
     ctx.uri(
       '/notes',
       {
@@ -622,20 +593,15 @@ Future<void> _runBaseContract(
   await suite.check(
     'Pagination page=2 returns next item',
     () {
-      final first =
-          _jsonObject(pageOneResponse);
+      final first = _jsonObject(pageOneResponse);
 
-      final second =
-          _jsonObject(pageTwoResponse);
+      final second = _jsonObject(pageTwoResponse);
 
-      final firstItems =
-          first?['items'];
+      final firstItems = first?['items'];
 
-      final secondItems =
-          second?['items'];
+      final secondItems = second?['items'];
 
-      if (pageTwoResponse.statusCode !=
-              200 ||
+      if (pageTwoResponse.statusCode != 200 ||
           second?['page'] != 2 ||
           second?['limit'] != 1 ||
           firstItems is! List ||
@@ -645,13 +611,9 @@ Future<void> _runBaseContract(
         return false;
       }
 
-      final firstId =
-          (firstItems.first
-                  as Map<String, dynamic>)['id'];
+      final firstId = (firstItems.first as Map<String, dynamic>)['id'];
 
-      final secondId =
-          (secondItems.first
-                  as Map<String, dynamic>)['id'];
+      final secondId = (secondItems.first as Map<String, dynamic>)['id'];
 
       return firstId != secondId;
     },
@@ -677,8 +639,7 @@ Future<void> _runBaseContract(
 
       final value = body?['token'];
 
-      if (response!.statusCode != 201 ||
-          value is! String) {
+      if (response!.statusCode != 201 || value is! String) {
         return false;
       }
 
@@ -690,16 +651,14 @@ Future<void> _runBaseContract(
 
   response = await ctx.client.get(
     ctx.uri('/notes/$noteId'),
-    headers:
-        ctx.authHeaders(otherToken),
+    headers: ctx.authHeaders(otherToken),
   );
 
   await suite.check(
     'Another user sees foreign note as 404 NOT_FOUND',
     () {
       return response!.statusCode == 404 &&
-          _errorCode(response!) ==
-              'NOT_FOUND';
+          _errorCode(response!) == 'NOT_FOUND';
     },
   );
 
@@ -715,8 +674,7 @@ Future<void> _runBaseContract(
   await suite.check(
     'DELETE /notes/{id} returns empty 204',
     () {
-      return response!.statusCode == 204 &&
-          response!.bodyBytes.isEmpty;
+      return response!.statusCode == 204 && response!.bodyBytes.isEmpty;
     },
   );
 
@@ -729,8 +687,7 @@ Future<void> _runBaseContract(
     'Deleted note returns 404 NOT_FOUND',
     () {
       return response!.statusCode == 404 &&
-          _errorCode(response!) ==
-              'NOT_FOUND';
+          _errorCode(response!) == 'NOT_FOUND';
     },
   );
 
@@ -748,8 +705,7 @@ Future<void> _runBaseContract(
     'Unknown route returns standard 404 NOT_FOUND envelope',
     () {
       return response!.statusCode == 404 &&
-          _errorCode(response!) ==
-              'NOT_FOUND';
+          _errorCode(response!) == 'NOT_FOUND';
     },
   );
 
@@ -765,13 +721,11 @@ Future<void> _runBaseContract(
     'POST /files without token returns 401 UNAUTHORIZED',
     () {
       return response!.statusCode == 401 &&
-          _errorCode(response!) ==
-              'UNAUTHORIZED';
+          _errorCode(response!) == 'UNAUTHORIZED';
     },
   );
 
-  final wrongMultipart =
-      http.MultipartRequest(
+  final wrongMultipart = http.MultipartRequest(
     'POST',
     ctx.uri('/files'),
   );
@@ -780,20 +734,16 @@ Future<void> _runBaseContract(
     ctx.authHeaders(token),
   );
 
-  wrongMultipart.fields['wrong'] =
-      'not a file';
+  wrongMultipart.fields['wrong'] = 'not a file';
 
-  final wrongMultipartResponse =
-      await http.Response.fromStream(
+  final wrongMultipartResponse = await http.Response.fromStream(
     await wrongMultipart.send(),
   );
 
   await suite.check(
     'Multipart without field "file" returns 400 VALIDATION_ERROR',
     () {
-      return wrongMultipartResponse
-                  .statusCode ==
-              400 &&
+      return wrongMultipartResponse.statusCode == 400 &&
           _errorCode(
                 wrongMultipartResponse,
               ) ==
@@ -805,8 +755,7 @@ Future<void> _runBaseContract(
     'EduPlan conformance file $stamp',
   );
 
-  final upload =
-      http.MultipartRequest(
+  final upload = http.MultipartRequest(
     'POST',
     ctx.uri('/files'),
   );
@@ -823,24 +772,21 @@ Future<void> _runBaseContract(
     ),
   );
 
-  final uploadResponse =
-      await http.Response.fromStream(
+  final uploadResponse = await http.Response.fromStream(
     await upload.send(),
   );
 
   await suite.check(
     'Valid multipart upload returns 201',
     () {
-      return uploadResponse.statusCode ==
-          201;
+      return uploadResponse.statusCode == 201;
     },
   );
 
   await suite.check(
     'Upload response contains correct metadata',
     () {
-      final body =
-          _jsonObject(uploadResponse);
+      final body = _jsonObject(uploadResponse);
 
       final id = body?['id'];
 
@@ -850,27 +796,21 @@ Future<void> _runBaseContract(
 
       fileId = id;
 
-      return body?['url'] ==
-              '/files/$id' &&
-          body?['name'] ==
-              'conformance.txt' &&
-          body?['size'] ==
-              fileBytes.length &&
+      return body?['url'] == '/files/$id' &&
+          body?['name'] == 'conformance.txt' &&
+          body?['size'] == fileBytes.length &&
           body?['mimeType'] is String;
     },
   );
 
-  final downloadResponse =
-      await ctx.client.get(
+  final downloadResponse = await ctx.client.get(
     ctx.uri('/files/$fileId'),
   );
 
   await suite.check(
     'Uploaded file can be downloaded byte-for-byte',
     () {
-      return downloadResponse
-                  .statusCode ==
-              200 &&
+      return downloadResponse.statusCode == 200 &&
           _bytesEqual(
             downloadResponse.bodyBytes,
             fileBytes,
@@ -881,18 +821,11 @@ Future<void> _runBaseContract(
   await suite.check(
     'File download includes security headers',
     () {
-      final headers =
-          downloadResponse.headers;
+      final headers = downloadResponse.headers;
 
-      return headers[
-                  'x-content-type-options'] ==
-              'nosniff' &&
-          (headers['content-disposition'] ??
-                  '')
-              .contains('attachment') &&
-          headers[
-                  'content-security-policy'] ==
-              "default-src 'none'; sandbox";
+      return headers['x-content-type-options'] == 'nosniff' &&
+          (headers['content-disposition'] ?? '').contains('attachment') &&
+          headers['content-security-policy'] == "default-src 'none'; sandbox";
     },
   );
 
@@ -901,8 +834,7 @@ Future<void> _runBaseContract(
   // Cleanup is intentionally not counted as a check.
   //
 
-  if (secondNoteId != null &&
-      token.isNotEmpty) {
+  if (secondNoteId != null && token.isNotEmpty) {
     await ctx.client.delete(
       ctx.uri('/notes/$secondNoteId'),
       headers: ctx.authHeaders(token),
@@ -923,8 +855,7 @@ Future<void> _runEduPlanContract(
   CheckSuite suite,
   TestContext ctx,
 ) async {
-  final stamp =
-      DateTime.now().microsecondsSinceEpoch;
+  final stamp = DateTime.now().microsecondsSinceEpoch;
 
   final token = ctx.primaryToken;
 
@@ -942,8 +873,7 @@ Future<void> _runEduPlanContract(
   int? courseId;
   int? assignmentId;
 
-  final courseName =
-      'Conformance Course $stamp';
+  final courseName = 'Conformance Course $stamp';
 
   //
   // Courses
@@ -956,9 +886,7 @@ Future<void> _runEduPlanContract(
         ctx.uri('/courses'),
       );
 
-      return res.statusCode == 401 &&
-          _errorCode(res) ==
-              'UNAUTHORIZED';
+      return res.statusCode == 401 && _errorCode(res) == 'UNAUTHORIZED';
     },
   );
 
@@ -973,9 +901,7 @@ Future<void> _runEduPlanContract(
         token: token,
       );
 
-      return res.statusCode == 400 &&
-          _errorCode(res) ==
-              'VALIDATION_ERROR';
+      return res.statusCode == 400 && _errorCode(res) == 'VALIDATION_ERROR';
     },
   );
 
@@ -1011,15 +937,11 @@ Future<void> _runEduPlanContract(
 
       courseId = id;
 
-      return body?['name'] ==
-              courseName &&
-          body?['teacher'] ==
-              'Teacher Test' &&
+      return body?['name'] == courseName &&
+          body?['teacher'] == 'Teacher Test' &&
           body?['room'] == 'T-101' &&
-          body?['weekday'] ==
-              'Monday' &&
-          body?['startTime'] ==
-              '10:00';
+          body?['weekday'] == 'Monday' &&
+          body?['startTime'] == '10:00';
     },
   );
 
@@ -1039,7 +961,7 @@ Future<void> _runEduPlanContract(
     () {
       final body = _jsonObject(response!);
 
-      return response!.statusCode == 200 &&
+      return response.statusCode == 200 &&
           body?['items'] is List &&
           body?['page'] == 1 &&
           body?['limit'] == 20 &&
@@ -1064,15 +986,10 @@ Future<void> _runEduPlanContract(
 
       final items = body?['items'];
 
-      return response!.statusCode == 200 &&
+      return response.statusCode == 200 &&
           items is List &&
           items.any(
-            (item) =>
-                item
-                    is Map<String,
-                        dynamic> &&
-                item['id'] ==
-                    courseId,
+            (item) => item is Map<String, dynamic> && item['id'] == courseId,
           );
     },
   );
@@ -1094,12 +1011,10 @@ Future<void> _runEduPlanContract(
     () {
       final body = _jsonObject(response!);
 
-      return response!.statusCode == 200 &&
+      return response.statusCode == 200 &&
           body?['id'] == courseId &&
-          body?['name'] ==
-              '$courseName Updated' &&
-          body?['weekday'] ==
-              'Tuesday';
+          body?['name'] == '$courseName Updated' &&
+          body?['weekday'] == 'Tuesday';
     },
   );
 
@@ -1122,9 +1037,7 @@ Future<void> _runEduPlanContract(
         token: token,
       );
 
-      return res.statusCode == 400 &&
-          _errorCode(res) ==
-              'VALIDATION_ERROR';
+      return res.statusCode == 400 && _errorCode(res) == 'VALIDATION_ERROR';
     },
   );
 
@@ -1132,8 +1045,7 @@ Future<void> _runEduPlanContract(
     '/assignments',
     {
       'courseId': courseId,
-      'title':
-          'Conformance Assignment $stamp',
+      'title': 'Conformance Assignment $stamp',
       'deadline': '30.12.2026',
       'status': 'New',
       'priority': 'High',
@@ -1161,11 +1073,9 @@ Future<void> _runEduPlanContract(
 
       assignmentId = id;
 
-      return body?['courseId'] ==
-              courseId &&
+      return body?['courseId'] == courseId &&
           body?['status'] == 'New' &&
-          body?['priority'] ==
-              'High';
+          body?['priority'] == 'High';
     },
   );
 
@@ -1173,8 +1083,7 @@ Future<void> _runEduPlanContract(
     ctx.uri(
       '/assignments',
       {
-        'search':
-            'Conformance Assignment $stamp',
+        'search': 'Conformance Assignment $stamp',
       },
     ),
     headers: ctx.authHeaders(token),
@@ -1187,15 +1096,11 @@ Future<void> _runEduPlanContract(
 
       final items = body?['items'];
 
-      return response!.statusCode == 200 &&
+      return response.statusCode == 200 &&
           items is List &&
           items.any(
             (item) =>
-                item
-                    is Map<String,
-                        dynamic> &&
-                item['id'] ==
-                    assignmentId,
+                item is Map<String, dynamic> && item['id'] == assignmentId,
           );
     },
   );
@@ -1218,7 +1123,7 @@ Future<void> _runEduPlanContract(
 
       final items = body?['items'];
 
-      return response!.statusCode == 200 &&
+      return response.statusCode == 200 &&
           body?['page'] == 1 &&
           body?['limit'] == 1 &&
           body?['total'] is int &&
@@ -1231,8 +1136,7 @@ Future<void> _runEduPlanContract(
     '/assignments/$assignmentId',
     {
       'courseId': courseId,
-      'title':
-          'Conformance Assignment Updated $stamp',
+      'title': 'Conformance Assignment Updated $stamp',
       'deadline': '31.12.2026',
       'status': 'In progress',
       'priority': 'Medium',
@@ -1245,13 +1149,10 @@ Future<void> _runEduPlanContract(
     () {
       final body = _jsonObject(response!);
 
-      return response!.statusCode == 200 &&
-          body?['id'] ==
-              assignmentId &&
-          body?['status'] ==
-              'In progress' &&
-          body?['priority'] ==
-              'Medium';
+      return response.statusCode == 200 &&
+          body?['id'] == assignmentId &&
+          body?['status'] == 'In progress' &&
+          body?['priority'] == 'Medium';
     },
   );
 
@@ -1265,8 +1166,7 @@ Future<void> _runEduPlanContract(
   await suite.check(
     'DELETE /assignments/{id} returns 204',
     () {
-      return response!.statusCode == 204 &&
-          response!.bodyBytes.isEmpty;
+      return response!.statusCode == 204 && response.bodyBytes.isEmpty;
     },
   );
 
@@ -1280,9 +1180,7 @@ Future<void> _runEduPlanContract(
   await suite.check(
     'Deleted assignment returns 404',
     () {
-      return response!.statusCode == 404 &&
-          _errorCode(response!) ==
-              'NOT_FOUND';
+      return response!.statusCode == 404 && _errorCode(response) == 'NOT_FOUND';
     },
   );
 
@@ -1294,8 +1192,7 @@ Future<void> _runEduPlanContract(
   await suite.check(
     'DELETE /courses/{id} returns 204',
     () {
-      return response!.statusCode == 204 &&
-          response!.bodyBytes.isEmpty;
+      return response!.statusCode == 204 && response.bodyBytes.isEmpty;
     },
   );
 
@@ -1307,18 +1204,16 @@ Future<void> _runEduPlanContract(
   await suite.check(
     'Deleted course returns 404',
     () {
-      return response!.statusCode == 404 &&
-          _errorCode(response!) ==
-              'NOT_FOUND';
+      return response!.statusCode == 404 && _errorCode(response) == 'NOT_FOUND';
     },
   );
 
   if (suite.total != 17) {
     throw StateError(
-        'EduPlan suite must contain exactly '
-        '17 checks, but contains ${suite.total}.',
+      'EduPlan suite must contain exactly '
+      '17 checks, but contains ${suite.total}.',
     );
-    }
+  }
 }
 
 class TestContext {
@@ -1359,11 +1254,8 @@ class TestContext {
     return client.post(
       uri(path),
       headers: {
-        'Content-Type':
-            'application/json',
-        if (token != null)
-          'Authorization':
-              'Bearer $token',
+        'Content-Type': 'application/json',
+        if (token != null) 'Authorization': 'Bearer $token',
       },
       body: jsonEncode(body),
     );
@@ -1377,10 +1269,8 @@ class TestContext {
     return client.put(
       uri(path),
       headers: {
-        'Content-Type':
-            'application/json',
-        'Authorization':
-            'Bearer $token',
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
       },
       body: jsonEncode(body),
     );
@@ -1395,8 +1285,7 @@ class CheckSuite {
   int passed = 0;
   int total = 0;
 
-  bool get allPassed =>
-      passed == total;
+  bool get allPassed => passed == total;
 
   Future<void> check(
     String description,
@@ -1405,8 +1294,7 @@ class CheckSuite {
     total++;
 
     try {
-      final result =
-          await callback();
+      final result = await callback();
 
       if (result) {
         passed++;
@@ -1438,11 +1326,9 @@ Map<String, dynamic>? _jsonObject(
   http.Response response,
 ) {
   try {
-    final decoded =
-        jsonDecode(response.body);
+    final decoded = jsonDecode(response.body);
 
-    if (decoded
-        is Map<String, dynamic>) {
+    if (decoded is Map<String, dynamic>) {
       return decoded;
     }
 
@@ -1455,23 +1341,17 @@ Map<String, dynamic>? _jsonObject(
 String? _errorCode(
   http.Response response,
 ) {
-  final body =
-      _jsonObject(response);
+  final body = _jsonObject(response);
 
-  final error =
-      body?['error'];
+  final error = body?['error'];
 
-  if (error
-      is! Map<String, dynamic>) {
+  if (error is! Map<String, dynamic>) {
     return null;
   }
 
-  final code =
-      error['code'];
+  final code = error['code'];
 
-  return code is String
-      ? code
-      : null;
+  return code is String ? code : null;
 }
 
 bool _bytesEqual(
@@ -1482,9 +1362,7 @@ bool _bytesEqual(
     return false;
   }
 
-  for (var i = 0;
-      i < a.length;
-      i++) {
+  for (var i = 0; i < a.length; i++) {
     if (a[i] != b[i]) {
       return false;
     }
@@ -1497,9 +1375,7 @@ String? _argumentValue(
   List<String> args,
   String name,
 ) {
-  for (var i = 0;
-      i < args.length;
-      i++) {
+  for (var i = 0; i < args.length; i++) {
     final argument = args[i];
 
     if (argument.startsWith(
@@ -1510,8 +1386,7 @@ String? _argumentValue(
       );
     }
 
-    if (argument == name &&
-        i + 1 < args.length) {
+    if (argument == name && i + 1 < args.length) {
       return args[i + 1];
     }
   }
