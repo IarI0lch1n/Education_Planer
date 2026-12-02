@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-import '../models/assignment_model.dart';
-import '../models/course_model.dart';
 import '../data/auth_api.dart';
 import '../data/result.dart';
+import '../models/assignment_model.dart';
+import '../models/course_model.dart';
+import '../models/schedule_model.dart';
+import '../models/user_model.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -19,16 +21,14 @@ class LoginScreen extends StatefulWidget {
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
 
-  final _nameController = TextEditingController();
   final _emailController = TextEditingController();
+
   final _passwordController = TextEditingController();
 
-  bool _isRegister = false;
   bool _busy = false;
 
   @override
   void dispose() {
-    _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
 
@@ -50,61 +50,82 @@ class _LoginScreenState extends State<LoginScreen> {
 
     final auth = context.read<AuthApi>();
 
-    final Result<void> result;
-
-    if (_isRegister) {
-      result = await auth.register(
-        _emailController.text.trim(),
-        _passwordController.text,
-        _nameController.text.trim(),
-      );
-    } else {
-      result = await auth.login(
-        _emailController.text.trim(),
-        _passwordController.text,
-      );
-    }
+    final result = await auth.login(
+      _emailController.text.trim(),
+      _passwordController.text,
+    );
 
     if (!mounted) {
       return;
     }
 
-    setState(() {
-      _busy = false;
-    });
-
     switch (result) {
-      case Ok():
-        await Future.wait([
-          context.read<CourseModel>().load(),
-          context.read<AssignmentModel>().load(),
-        ]);
+      case Ok<void>():
+        final userModel = context.read<UserModel>();
+
+        await userModel.load();
 
         if (!mounted) {
           return;
         }
 
+        final user = userModel.user;
+
+        if (user == null) {
+          setState(() {
+            _busy = false;
+          });
+
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(userModel.error ?? 'Could not load user profile'),
+            ),
+          );
+
+          return;
+        }
+
+        final assignmentModel = context.read<AssignmentModel>();
+
+        if (!user.isStudent) {
+          assignmentModel.clear();
+        }
+
+        final futures = <Future<void>>[
+          context.read<CourseModel>().load(),
+          context.read<ScheduleModel>().loadCurrent(),
+        ];
+
+        if (user.isStudent) {
+          futures.add(assignmentModel.load());
+        }
+
+        await Future.wait(futures);
+
+        if (!mounted) {
+          return;
+        }
+
+        setState(() {
+          _busy = false;
+        });
+
         context.go('/schedule');
 
-      case Err(:final message):
+      case Err<void>(:final message):
+        setState(() {
+          _busy = false;
+        });
+
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(message)));
     }
   }
 
-  void _toggleMode() {
-    if (_busy) {
-      return;
-    }
-
-    setState(() {
-      _isRegister = !_isRegister;
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+
     final colorScheme = theme.colorScheme;
 
     return Scaffold(
@@ -160,47 +181,18 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Text(
-                              _isRegister ? 'Create account' : 'Log in',
-                              style: theme.textTheme.titleLarge,
-                            ),
+                            Text('Log in', style: theme.textTheme.titleLarge),
 
                             const SizedBox(height: 8),
 
                             Text(
-                              _isRegister
-                                  ? 'Create your EduPlan account'
-                                  : 'Enter to your account',
+                              'Use the account issued by the university',
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: colorScheme.onSurfaceVariant,
                               ),
                             ),
 
                             const SizedBox(height: 24),
-
-                            if (_isRegister) ...[
-                              TextFormField(
-                                controller: _nameController,
-                                textInputAction: TextInputAction.next,
-                                decoration: const InputDecoration(
-                                  labelText: 'Name',
-                                  prefixIcon: Icon(Icons.badge_outlined),
-                                ),
-                                validator: (value) {
-                                  if (!_isRegister) {
-                                    return null;
-                                  }
-
-                                  if (value == null || value.trim().isEmpty) {
-                                    return 'Name is required';
-                                  }
-
-                                  return null;
-                                },
-                              ),
-
-                              const SizedBox(height: 16),
-                            ],
 
                             TextFormField(
                               controller: _emailController,
@@ -263,29 +255,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                         strokeWidth: 2,
                                       ),
                                     )
-                                  : Icon(
-                                      _isRegister
-                                          ? Icons.person_add
-                                          : Icons.login,
-                                    ),
-                              label: Text(
-                                _busy
-                                    ? 'Please wait...'
-                                    : _isRegister
-                                    ? 'Sign up'
-                                    : 'Enter',
-                              ),
-                            ),
-
-                            const SizedBox(height: 8),
-
-                            TextButton(
-                              onPressed: _busy ? null : _toggleMode,
-                              child: Text(
-                                _isRegister
-                                    ? 'Already have an account? Log in'
-                                    : 'Without account? Sign up',
-                              ),
+                                  : const Icon(Icons.login),
+                              label: Text(_busy ? 'Please wait...' : 'Log in'),
                             ),
                           ],
                         ),

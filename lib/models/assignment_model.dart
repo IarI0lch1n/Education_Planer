@@ -29,13 +29,17 @@ class AssignmentModel extends ChangeNotifier {
   String? get error => _error;
   String get search => _search;
 
-  List<Assignment> get assignments => List.unmodifiable(_assignments);
+  List<Assignment> get assignments {
+    return List.unmodifiable(_assignments);
+  }
 
   int get count => _assignments.length;
 
-  int get completedCount => _assignments
-      .where((assignment) => assignment.status == 'Completed')
-      .length;
+  int get completedCount {
+    return _assignments
+        .where((assignment) => assignment.status == 'Completed')
+        .length;
+  }
 
   Assignment? byId(int id) {
     for (final assignment in _assignments) {
@@ -129,8 +133,6 @@ class AssignmentModel extends ChangeNotifier {
 
     switch (result) {
       case Ok<Assignment>():
-        // Reload page 1 from the server so that
-        // sorting/search/pagination stay consistent.
         await load();
 
         return null;
@@ -180,5 +182,19 @@ class AssignmentModel extends ChangeNotifier {
       case Err<void>(message: final message):
         return message;
     }
+  }
+
+  void clear() {
+    _isLoading = false;
+    _isLoadingMore = false;
+    _hasMore = false;
+
+    _error = null;
+    _search = '';
+
+    _page = 1;
+    _assignments = const [];
+
+    notifyListeners();
   }
 }

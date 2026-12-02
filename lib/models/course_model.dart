@@ -109,4 +109,18 @@ class CourseModel extends ChangeNotifier {
 
     notifyListeners();
   }
+
+  void clear() {
+    _isLoading = false;
+    _isLoadingMore = false;
+    _hasMore = false;
+
+    _error = null;
+    _search = '';
+
+    _page = 1;
+    _courses = const [];
+
+    notifyListeners();
+  }
 }

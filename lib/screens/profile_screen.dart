@@ -3,9 +3,11 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../data/auth_api.dart';
-
+import '../domain/app_user.dart';
 import '../models/assignment_model.dart';
 import '../models/course_model.dart';
+import '../models/schedule_model.dart';
+import '../models/user_model.dart';
 import '../widgets/error_view.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -19,24 +21,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _logout(BuildContext context) async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        title: const Text('Log out?'),
-        content: const Text('Are you sure you want to log out of EduPlan?'),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(dialogCtx, false);
-            },
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              Navigator.pop(dialogCtx, true);
-            },
-            child: const Text('Log out'),
-          ),
-        ],
-      ),
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Log out?'),
+          content: const Text('Are you sure you want to log out of EduPlan?'),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, false);
+              },
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, true);
+              },
+              child: const Text('Log out'),
+            ),
+          ],
+        );
+      },
     );
 
     if (ok != true || !context.mounted) {
@@ -49,151 +53,230 @@ class _ProfileScreenState extends State<ProfileScreen> {
       return;
     }
 
+    context.read<UserModel>().clear();
+
+    context.read<ScheduleModel>().clear();
+
+    context.read<CourseModel>().clear();
+
+    context.read<AssignmentModel>().clear();
+
     context.go('/login');
   }
 
-  void _retryData() {
+  void _retry(AppUser? user) {
+    context.read<UserModel>().load();
+
     context.read<CourseModel>().load();
-    context.read<AssignmentModel>().load();
+
+    if (user?.isStudent == true) {
+      context.read<AssignmentModel>().load();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final userModel = context.watch<UserModel>();
+
+    final user = userModel.user;
+
+    if (userModel.isLoading && user == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Profile')),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (user == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Profile')),
+        body: ErrorView(
+          message: userModel.error ?? 'Profile could not be loaded',
+          onRetry: () {
+            _retry(null);
+          },
+        ),
+      );
+    }
+
     final theme = Theme.of(context);
+
     final colorScheme = theme.colorScheme;
 
     final courseModel = context.watch<CourseModel>();
+
     final assignmentModel = context.watch<AssignmentModel>();
 
     return Scaffold(
       appBar: AppBar(title: const Text('Profile')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: colorScheme.primary,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(
-              children: [
-                CircleAvatar(
-                  radius: 42,
-                  backgroundColor: colorScheme.onPrimary,
-                  child: Text(
-                    'II',
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      color: colorScheme.primary,
+      body: RefreshIndicator(
+        onRefresh: () async {
+          await Future.wait([
+            context.read<UserModel>().load(),
+            context.read<CourseModel>().load(),
+            if (user.isStudent) context.read<AssignmentModel>().load(),
+          ]);
+        },
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: colorScheme.primary,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                children: [
+                  CircleAvatar(
+                    radius: 42,
+                    backgroundColor: colorScheme.onPrimary,
+                    child: Text(
+                      _initials(user.fullName),
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        color: colorScheme.primary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  Text(
+                    user.fullName,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      color: colorScheme.onPrimary,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                ),
 
-                const SizedBox(height: 16),
+                  const SizedBox(height: 6),
 
-                Text(
-                  'Iolchin I.',
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    color: colorScheme.onPrimary,
-                    fontWeight: FontWeight.bold,
+                  Text(
+                    user.group?.name ?? user.roleLabel,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: colorScheme.onPrimary,
+                    ),
                   ),
-                ),
 
-                const SizedBox(height: 6),
+                  const SizedBox(height: 4),
 
-                Text(
-                  'TI-236',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: colorScheme.onPrimary,
-                  ),
-                ),
-
-                const SizedBox(height: 4),
-
-                Text(
-                  'Faculty of Computers, Informatics and Microelectronics',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: colorScheme.onPrimary.withValues(alpha: 0.8),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 24),
-
-          Text('Student information', style: theme.textTheme.titleLarge),
-
-          const SizedBox(height: 12),
-
-          const Card(
-            child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  _ProfileInfoRow(
-                    icon: Icons.badge_outlined,
-                    label: 'Student',
-                    value: 'Iolchin I.',
-                  ),
-                  Divider(height: 24),
-                  _ProfileInfoRow(
-                    icon: Icons.groups_outlined,
-                    label: 'Group',
-                    value: 'TI-236',
-                  ),
-                  Divider(height: 24),
-                  _ProfileInfoRow(
-                    icon: Icons.account_balance_outlined,
-                    label: 'Faculty',
-                    value: 'FCIM',
-                  ),
-                  Divider(height: 24),
-                  _ProfileInfoRow(
-                    icon: Icons.school_outlined,
-                    label: 'Department',
-                    value: 'Software Engineering and Automation',
+                  Text(
+                    user.faculty,
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colorScheme.onPrimary.withValues(alpha: 0.82),
+                    ),
                   ),
                 ],
               ),
             ),
-          ),
 
-          const SizedBox(height: 28),
+            const SizedBox(height: 24),
 
-          Text('Study overview', style: theme.textTheme.titleLarge),
+            Text(
+              '${user.roleLabel} information',
+              style: theme.textTheme.titleLarge,
+            ),
 
-          const SizedBox(height: 12),
+            const SizedBox(height: 12),
 
-          _buildStudyOverview(courseModel, assignmentModel),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
+                    _ProfileInfoRow(
+                      icon: Icons.badge_outlined,
+                      label: 'Name',
+                      value: user.fullName,
+                    ),
 
-          const SizedBox(height: 28),
+                    const Divider(height: 24),
 
-          OutlinedButton.icon(
-            onPressed: () {},
-            icon: const Icon(Icons.edit_outlined),
-            label: const Text('Edit profile'),
-          ),
+                    _ProfileInfoRow(
+                      icon: Icons.alternate_email,
+                      label: 'E-mail',
+                      value: user.email,
+                    ),
 
-          const SizedBox(height: 10),
+                    const Divider(height: 24),
 
-          FilledButton.tonalIcon(
-            onPressed: () {
-              _logout(context);
-            },
-            icon: const Icon(Icons.logout),
-            label: const Text('Log out'),
-          ),
+                    _ProfileInfoRow(
+                      icon: Icons.verified_user_outlined,
+                      label: 'Role',
+                      value: user.roleLabel,
+                    ),
 
-          const SizedBox(height: 16),
-        ],
+                    if (user.group != null) ...[
+                      const Divider(height: 24),
+                      _ProfileInfoRow(
+                        icon: Icons.groups_outlined,
+                        label: 'Group',
+                        value: user.group!.name,
+                      ),
+                    ],
+
+                    const Divider(height: 24),
+
+                    _ProfileInfoRow(
+                      icon: Icons.account_balance_outlined,
+                      label: 'Faculty',
+                      value: user.faculty,
+                    ),
+
+                    const Divider(height: 24),
+
+                    _ProfileInfoRow(
+                      icon: Icons.school_outlined,
+                      label: 'Department',
+                      value: user.department,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            if (user.isStudent) ...[
+              const SizedBox(height: 28),
+
+              Text('Study overview', style: theme.textTheme.titleLarge),
+
+              const SizedBox(height: 12),
+
+              _studentOverview(courseModel, assignmentModel),
+            ],
+
+            if (user.isTeacher) ...[
+              const SizedBox(height: 28),
+
+              Text('Teaching overview', style: theme.textTheme.titleLarge),
+
+              const SizedBox(height: 12),
+
+              _teacherOverview(courseModel),
+            ],
+
+            const SizedBox(height: 28),
+
+            FilledButton.tonalIcon(
+              onPressed: () {
+                _logout(context);
+              },
+              icon: const Icon(Icons.logout),
+              label: const Text('Log out'),
+            ),
+
+            const SizedBox(height: 16),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildStudyOverview(
+  Widget _studentOverview(
     CourseModel courseModel,
     AssignmentModel assignmentModel,
   ) {
@@ -208,8 +291,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
     if (error != null) {
       return SizedBox(
-        height: 230,
-        child: ErrorView(message: error, onRetry: _retryData),
+        height: 220,
+        child: ErrorView(
+          message: error,
+          onRetry: () {
+            _retry(context.read<UserModel>().user);
+          },
+        ),
       );
     }
 
@@ -224,7 +312,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 label: 'Courses',
               ),
             ),
+
             const SizedBox(width: 10),
+
             Expanded(
               child: _StatCard(
                 icon: Icons.assignment_outlined,
@@ -246,7 +336,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 label: 'Completed',
               ),
             ),
+
             const SizedBox(width: 10),
+
             Expanded(
               child: _StatCard(
                 icon: Icons.pending_actions_outlined,
@@ -259,6 +351,52 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
       ],
     );
+  }
+
+  Widget _teacherOverview(CourseModel courseModel) {
+    if (courseModel.isLoading) {
+      return const SizedBox(
+        height: 120,
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    if (courseModel.error != null) {
+      return SizedBox(
+        height: 180,
+        child: ErrorView(
+          message: courseModel.error!,
+          onRetry: () {
+            context.read<CourseModel>().load();
+          },
+        ),
+      );
+    }
+
+    return _StatCard(
+      icon: Icons.menu_book_outlined,
+      value: '${courseModel.courses.length}',
+      label: 'Assigned courses',
+    );
+  }
+
+  String _initials(String name) {
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .toList();
+
+    if (parts.isEmpty) {
+      return '?';
+    }
+
+    if (parts.length == 1) {
+      return parts.first.substring(0, 1).toUpperCase();
+    }
+
+    return (parts.first.substring(0, 1) + parts.last.substring(0, 1))
+        .toUpperCase();
   }
 }
 
@@ -276,6 +414,7 @@ class _ProfileInfoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+
     final colorScheme = theme.colorScheme;
 
     return Row(
@@ -306,7 +445,7 @@ class _ProfileInfoRow extends StatelessWidget {
               const SizedBox(height: 2),
 
               Text(
-                value,
+                value.isEmpty ? '—' : value,
                 style: theme.textTheme.bodyLarge?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
@@ -333,6 +472,7 @@ class _StatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+
     final colorScheme = theme.colorScheme;
 
     return Card(

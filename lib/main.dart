@@ -5,9 +5,21 @@ import 'data/api_config.dart';
 import 'data/auth_api.dart';
 import 'data/http_assignment_repository.dart';
 import 'data/http_course_repository.dart';
+import 'data/http_group_repository.dart';
+import 'data/http_schedule_repository.dart';
+import 'data/http_student_repository.dart';
+import 'data/http_teacher_repository.dart';
+import 'data/http_user_repository.dart';
 import 'data/token_store.dart';
+
 import 'models/assignment_model.dart';
 import 'models/course_model.dart';
+import 'models/group_model.dart';
+import 'models/schedule_model.dart';
+import 'models/student_model.dart';
+import 'models/teacher_model.dart';
+import 'models/user_model.dart';
+
 import 'router.dart';
 import 'theme/app_theme.dart';
 
@@ -20,28 +32,82 @@ Future<void> main() async {
 
   configureRouter(loggedIn: loggedIn);
 
+  void onUnauthorized() {
+    router.go('/login');
+  }
+
   final authApi = AuthApi(apiBaseUrl, tokens);
+
+  final userRepository = HttpUserRepository(
+    apiBaseUrl,
+    tokens,
+    onUnauthorized: onUnauthorized,
+  );
 
   final courseRepository = HttpCourseRepository(
     apiBaseUrl,
     tokens,
-    onUnauthorized: () {
-      router.go('/login');
-    },
+    onUnauthorized: onUnauthorized,
   );
 
   final assignmentRepository = HttpAssignmentRepository(
     apiBaseUrl,
     tokens,
-    onUnauthorized: () {
-      router.go('/login');
-    },
+    onUnauthorized: onUnauthorized,
+  );
+
+  final scheduleRepository = HttpScheduleRepository(
+    apiBaseUrl,
+    tokens,
+    onUnauthorized: onUnauthorized,
+  );
+
+  final studentRepository = HttpStudentRepository(
+    apiBaseUrl,
+    tokens,
+    onUnauthorized: onUnauthorized,
+  );
+
+  final teacherRepository = HttpTeacherRepository(
+    apiBaseUrl,
+    tokens,
+    onUnauthorized: onUnauthorized,
+  );
+
+  final groupRepository = HttpGroupRepository(
+    apiBaseUrl,
+    tokens,
+    onUnauthorized: onUnauthorized,
   );
 
   runApp(
     MultiProvider(
       providers: [
         Provider<AuthApi>.value(value: authApi),
+
+        ChangeNotifierProvider(
+          create: (_) {
+            final model = UserModel(userRepository);
+
+            if (loggedIn) {
+              model.load();
+            }
+
+            return model;
+          },
+        ),
+
+        ChangeNotifierProvider(
+          create: (_) {
+            final model = ScheduleModel(scheduleRepository);
+
+            if (loggedIn) {
+              model.loadCurrent();
+            }
+
+            return model;
+          },
+        ),
 
         ChangeNotifierProvider(
           create: (_) {
@@ -66,6 +132,12 @@ Future<void> main() async {
             return model;
           },
         ),
+
+        ChangeNotifierProvider(create: (_) => StudentModel(studentRepository)),
+
+        ChangeNotifierProvider(create: (_) => TeacherModel(teacherRepository)),
+
+        ChangeNotifierProvider(create: (_) => GroupModel(groupRepository)),
       ],
       child: const EduPlanApp(),
     ),

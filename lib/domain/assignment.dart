@@ -1,6 +1,7 @@
 class Assignment {
   final int id;
   final int courseId;
+
   final String title;
   final String deadline;
   final String status;
@@ -16,12 +17,33 @@ class Assignment {
   });
 
   factory Assignment.fromJson(Map<String, dynamic> json) {
+    final rawStatus = json['status'];
+
+    String status;
+
+    if (rawStatus is String) {
+      status = rawStatus;
+    } else {
+      final assignedCount = json['assignedCount'];
+
+      final completedCount = json['completedCount'];
+
+      if (assignedCount is int &&
+          completedCount is int &&
+          assignedCount > 0 &&
+          completedCount == assignedCount) {
+        status = 'Completed';
+      } else {
+        status = 'New';
+      }
+    }
+
     return Assignment(
       id: json['id'] as int,
       courseId: json['courseId'] as int,
       title: json['title'] as String,
       deadline: json['deadline'] as String,
-      status: json['status'] as String,
+      status: status,
       priority: json['priority'] as String,
     );
   }
