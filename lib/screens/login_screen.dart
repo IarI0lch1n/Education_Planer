@@ -87,17 +87,15 @@ class _LoginScreenState extends State<LoginScreen> {
 
         final assignmentModel = context.read<AssignmentModel>();
 
-        if (!user.isStudent) {
-          assignmentModel.clear();
-        }
-
         final futures = <Future<void>>[
           context.read<CourseModel>().load(),
           context.read<ScheduleModel>().loadCurrent(),
         ];
 
-        if (user.isStudent) {
+        if (user.isStudent || user.isTeacher) {
           futures.add(assignmentModel.load());
+        } else {
+          assignmentModel.clear();
         }
 
         await Future.wait(futures);

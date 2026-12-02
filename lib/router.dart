@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import 'screens/assignment_details_screen.dart';
+import 'screens/assignment_form_screen.dart';
 import 'screens/assignments_screen.dart';
 import 'screens/course_details_screen.dart';
 import 'screens/courses_screen.dart';
@@ -87,6 +89,23 @@ void configureRouter({required bool loggedIn}) {
                 builder: (context, state) {
                   return const AssignmentsScreen();
                 },
+                routes: [
+                  GoRoute(
+                    path: 'new',
+                    builder: (context, state) {
+                      return const AssignmentFormScreen();
+                    },
+                  ),
+
+                  GoRoute(
+                    path: ':id',
+                    builder: (context, state) {
+                      final id = int.parse(state.pathParameters['id']!);
+
+                      return AssignmentDetailsScreen(id: id);
+                    },
+                  ),
+                ],
               ),
             ],
           ),

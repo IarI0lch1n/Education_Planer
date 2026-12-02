@@ -42,8 +42,20 @@ class AssignmentModel extends ChangeNotifier {
     return _assignments.where((assignment) => assignment.isCompleted).length;
   }
 
-  int get remainingCount {
-    return count - completedCount;
+  int get remainingCount => count - completedCount;
+
+  int get assignedRecipientCount {
+    return _assignments.fold(
+      0,
+      (sum, assignment) => sum + assignment.recipientCount,
+    );
+  }
+
+  int get completedRecipientCount {
+    return _assignments.fold(
+      0,
+      (sum, assignment) => sum + assignment.recipientCompletedCount,
+    );
   }
 
   bool isCompleting(int id) {
@@ -72,10 +84,8 @@ class AssignmentModel extends ChangeNotifier {
     }
 
     _page = 1;
-
     _isLoading = true;
     _isLoadingMore = false;
-
     _error = null;
 
     notifyListeners();
@@ -89,14 +99,11 @@ class AssignmentModel extends ChangeNotifier {
     switch (result) {
       case Ok<List<Assignment>>(value: final value):
         _assignments = value;
-
         _hasMore = value.length == _pageSize;
-
         _error = null;
 
       case Err<List<Assignment>>(message: final message):
         _hasMore = false;
-
         _error = message;
     }
 
@@ -165,15 +172,7 @@ class AssignmentModel extends ChangeNotifier {
 
     switch (result) {
       case Ok<Assignment>(value: final updated):
-        final index = _assignments.indexWhere((item) => item.id == updated.id);
-
-        if (index != -1) {
-          final items = [..._assignments];
-
-          items[index] = updated;
-
-          _assignments = items;
-        }
+        _replaceAssignment(updated);
 
       case Err<Assignment>(message: final message):
         error = message;
@@ -186,7 +185,37 @@ class AssignmentModel extends ChangeNotifier {
     return error;
   }
 
-  // Legacy methods kept for Lab 5 compatibility.
+  Future<String?> createForTeacher(TeacherAssignmentDraft draft) async {
+    final result = await _repository.createTeacherAssignment(draft);
+
+    switch (result) {
+      case Ok<Assignment>(value: final created):
+        _assignments = [created, ..._assignments];
+
+        notifyListeners();
+
+        return null;
+
+      case Err<Assignment>(message: final message):
+        return message;
+    }
+  }
+
+  void _replaceAssignment(Assignment updated) {
+    final index = _assignments.indexWhere((item) => item.id == updated.id);
+
+    if (index == -1) {
+      return;
+    }
+
+    final items = [..._assignments];
+
+    items[index] = updated;
+
+    _assignments = items;
+  }
+
+  // Legacy Lab 5 operations.
 
   Future<String?> add(Assignment draft) async {
     final result = await _repository.createAssignment(draft);
@@ -194,7 +223,6 @@ class AssignmentModel extends ChangeNotifier {
     switch (result) {
       case Ok<Assignment>():
         await load();
-
         return null;
 
       case Err<Assignment>(message: final message):
@@ -207,17 +235,9 @@ class AssignmentModel extends ChangeNotifier {
 
     switch (result) {
       case Ok<Assignment>(value: final updated):
-        final index = _assignments.indexWhere((item) => item.id == updated.id);
+        _replaceAssignment(updated);
 
-        if (index != -1) {
-          final items = [..._assignments];
-
-          items[index] = updated;
-
-          _assignments = items;
-
-          notifyListeners();
-        }
+        notifyListeners();
 
         return null;
 

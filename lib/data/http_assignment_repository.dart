@@ -77,11 +77,12 @@ class HttpAssignmentRepository implements AssignmentRepository {
         return const Err('Ответ сервера имеет неверный формат');
       }
 
-      final assignments = items
-          .map((item) => Assignment.fromJson(item as Map<String, dynamic>))
-          .toList();
-
-      return Ok(assignments);
+      return Ok(
+        items
+            .whereType<Map<String, dynamic>>()
+            .map(Assignment.fromJson)
+            .toList(),
+      );
     } on SocketException {
       return const Err('Нет сети — повторите попытку');
     } on TimeoutException {
@@ -168,9 +169,49 @@ class HttpAssignmentRepository implements AssignmentRepository {
     }
   }
 
+  @override
+  Future<Result<Assignment>> createTeacherAssignment(
+    TeacherAssignmentDraft draft,
+  ) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/teacher/assignments'),
+            headers: await _headers(),
+            body: jsonEncode(draft.toJson()),
+          )
+          .timeout(_timeout);
+
+      if (response.statusCode == 401) {
+        return Err(await _sessionDied());
+      }
+
+      if (response.statusCode != 201) {
+        return Err(apiMessage(response));
+      }
+
+      final decoded = jsonDecode(response.body);
+
+      if (decoded is! Map<String, dynamic>) {
+        return const Err('Ответ сервера имеет неверный формат');
+      }
+
+      return Ok(Assignment.fromJson(decoded));
+    } on SocketException {
+      return const Err('Нет сети — повторите попытку');
+    } on TimeoutException {
+      return const Err('Сервер не отвечает');
+    } on FormatException {
+      return const Err('Ответ не тот, что обещан');
+    } on TypeError {
+      return const Err('Ответ не тот, что обещан');
+    } on http.ClientException {
+      return const Err('Нет сети — повторите попытку');
+    }
+  }
+
   // -------------------------------------------------
   // Legacy Lab 5 operations.
-  // Kept for compatibility.
   // -------------------------------------------------
 
   @override

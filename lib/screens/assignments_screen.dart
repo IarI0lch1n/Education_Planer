@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../models/assignment_model.dart';
@@ -34,28 +35,33 @@ class AssignmentsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final userModel = context.watch<UserModel>();
+    final user = context.watch<UserModel>().user;
 
     final assignmentModel = context.watch<AssignmentModel>();
 
     final courseModel = context.watch<CourseModel>();
 
-    final user = userModel.user;
+    final isStudent = user?.isStudent == true;
 
-    if (userModel.isLoading && user == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Assignments')),
-        body: const Center(child: CircularProgressIndicator()),
-      );
-    }
+    final isTeacher = user?.isTeacher == true;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Assignments')),
+      floatingActionButton: isTeacher
+          ? FloatingActionButton.extended(
+              onPressed: () {
+                context.push('/assignments/new');
+              },
+              icon: const Icon(Icons.add),
+              label: const Text('New task'),
+            )
+          : null,
       body: _buildBody(
         context,
         assignmentModel,
         courseModel,
-        user?.isStudent == true,
+        isStudent,
+        isTeacher,
       ),
     );
   }
@@ -65,6 +71,7 @@ class AssignmentsScreen extends StatelessWidget {
     AssignmentModel assignmentModel,
     CourseModel courseModel,
     bool isStudent,
+    bool isTeacher,
   ) {
     if (assignmentModel.isLoading || courseModel.isLoading) {
       return const Center(child: CircularProgressIndicator());
@@ -92,6 +99,22 @@ class AssignmentsScreen extends StatelessWidget {
 
     final colorScheme = theme.colorScheme;
 
+    String subtitle;
+
+    if (isStudent) {
+      subtitle =
+          '${assignmentModel.remainingCount} remaining · '
+          '${assignmentModel.completedCount} completed';
+    } else if (isTeacher) {
+      subtitle =
+          '${assignmentModel.count} assignments · '
+          '${assignmentModel.completedRecipientCount}'
+          '/'
+          '${assignmentModel.assignedRecipientCount} student completions';
+    } else {
+      subtitle = '${assignmentModel.count} assignments';
+    }
+
     return RefreshIndicator(
       onRefresh: () async {
         await Future.wait([
@@ -104,19 +127,14 @@ class AssignmentsScreen extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         children: [
           Text(
-            isStudent ? 'My assignments' : 'Assignments',
-            style: theme.textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
+            isTeacher ? 'Teaching assignments' : 'My assignments',
+            style: theme.textTheme.headlineSmall,
           ),
 
           const SizedBox(height: 4),
 
           Text(
-            isStudent
-                ? '${assignmentModel.remainingCount} remaining · '
-                      '${assignmentModel.completedCount} completed'
-                : '${assignmentModel.count} assignments',
+            subtitle,
             style: theme.textTheme.bodyLarge?.copyWith(
               color: colorScheme.onSurfaceVariant,
             ),
@@ -135,53 +153,61 @@ class AssignmentsScreen extends StatelessWidget {
             },
           ),
 
-          const SizedBox(height: 20),
+          if (isStudent) ...[
+            const SizedBox(height: 20),
 
-          Text('Status', style: theme.textTheme.titleSmall),
+            Text('Status', style: theme.textTheme.titleSmall),
 
-          const SizedBox(height: 8),
+            const SizedBox(height: 8),
 
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                FilterChip(
-                  label: const Text('All'),
-                  selected: assignmentModel.search.isEmpty,
-                  onSelected: (_) {
-                    context.read<AssignmentModel>().load(search: '');
-                  },
-                ),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  FilterChip(
+                    label: const Text('All'),
+                    selected: assignmentModel.search.isEmpty,
+                    onSelected: (_) {
+                      context.read<AssignmentModel>().load(search: '');
+                    },
+                  ),
 
-                const SizedBox(width: 8),
+                  const SizedBox(width: 8),
 
-                FilterChip(
-                  label: const Text('Pending'),
-                  selected: assignmentModel.search == 'New',
-                  onSelected: (_) {
-                    context.read<AssignmentModel>().load(search: 'New');
-                  },
-                ),
+                  FilterChip(
+                    label: const Text('Pending'),
+                    selected: assignmentModel.search == 'New',
+                    onSelected: (_) {
+                      context.read<AssignmentModel>().load(search: 'New');
+                    },
+                  ),
 
-                const SizedBox(width: 8),
+                  const SizedBox(width: 8),
 
-                FilterChip(
-                  label: const Text('Completed'),
-                  selected: assignmentModel.search == 'Completed',
-                  onSelected: (_) {
-                    context.read<AssignmentModel>().load(search: 'Completed');
-                  },
-                ),
-              ],
+                  FilterChip(
+                    label: const Text('Completed'),
+                    selected: assignmentModel.search == 'Completed',
+                    onSelected: (_) {
+                      context.read<AssignmentModel>().load(search: 'Completed');
+                    },
+                  ),
+                ],
+              ),
             ),
-          ),
+          ],
 
           const SizedBox(height: 24),
 
           if (assignmentModel.assignments.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 48),
-              child: Center(child: Text('No assignments found.')),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 48),
+              child: Center(
+                child: Text(
+                  isTeacher
+                      ? 'No teaching assignments yet.'
+                      : 'No assignments found.',
+                ),
+              ),
             ),
 
           ...assignmentModel.assignments.map((assignment) {
@@ -200,6 +226,11 @@ class AssignmentsScreen extends StatelessWidget {
                           assignment.id,
                           assignment.title,
                         );
+                      }
+                    : null,
+                onTap: isTeacher
+                    ? () {
+                        context.push('/assignments/${assignment.id}');
                       }
                     : null,
               ),
@@ -223,7 +254,7 @@ class AssignmentsScreen extends StatelessWidget {
               ),
             ),
 
-          const SizedBox(height: 24),
+          const SizedBox(height: 90),
         ],
       ),
     );

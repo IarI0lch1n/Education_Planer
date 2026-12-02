@@ -26,6 +26,7 @@ class AssignmentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+
     final colorScheme = theme.colorScheme;
 
     return Card(
@@ -49,8 +50,11 @@ class AssignmentCard extends StatelessWidget {
                       ),
                     ),
                   ),
+
                   const SizedBox(width: 10),
+
                   _StatusChip(assignment: assignment),
+
                   if (onDelete != null) ...[
                     const SizedBox(width: 4),
                     IconButton(
@@ -93,6 +97,55 @@ class AssignmentCard extends StatelessWidget {
                   text:
                       'Completed: ${_formatDateTime(assignment.completedAt!)}',
                 ),
+              ],
+
+              if (assignment.isTeacherAssignment) ...[
+                const SizedBox(height: 16),
+
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Student completion',
+                        style: theme.textTheme.labelLarge,
+                      ),
+                    ),
+                    Text(
+                      '${assignment.recipientCompletedCount}'
+                      ' / '
+                      '${assignment.recipientCount}',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: colorScheme.primary,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 8),
+
+                LinearProgressIndicator(
+                  value: assignment.completionProgress,
+                  minHeight: 8,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+
+                if (onTap != null) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Text(
+                        'View students',
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: colorScheme.primary,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(Icons.chevron_right, color: colorScheme.primary),
+                    ],
+                  ),
+                ],
               ],
 
               if (onComplete != null) ...[
@@ -153,18 +206,13 @@ class AssignmentCard extends StatelessWidget {
     );
   }
 
-  String _formatDateTime(String value) {
+  static String _formatDateTime(String value) {
     final parsed = DateTime.tryParse(value);
 
     if (parsed == null) {
       return value;
     }
 
-    // Backend completion timestamps are UTC (...Z).
-    // Convert those values to the device's local timezone.
-    //
-    // Assignment deadlines do not contain a timezone,
-    // therefore they stay unchanged.
     final date = parsed.isUtc ? parsed.toLocal() : parsed;
 
     const months = [
@@ -182,11 +230,11 @@ class AssignmentCard extends StatelessWidget {
       'Dec',
     ];
 
-    final dateText = '${months[date.month - 1]} ${date.day}, ${date.year}';
+    final dateText =
+        '${months[date.month - 1]} '
+        '${date.day}, ${date.year}';
 
-    final containsTime = value.contains('T');
-
-    if (!containsTime) {
+    if (!value.contains('T')) {
       return dateText;
     }
 
@@ -206,9 +254,21 @@ class _StatusChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+
     final colorScheme = theme.colorScheme;
 
     final completed = assignment.isCompleted;
+
+    String text;
+
+    if (assignment.isTeacherAssignment) {
+      text = completed
+          ? 'Completed'
+          : '${assignment.recipientCompletedCount}'
+                '/${assignment.recipientCount} done';
+    } else {
+      text = completed ? 'Completed' : 'Pending';
+    }
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -228,9 +288,11 @@ class _StatusChip extends StatelessWidget {
                 ? colorScheme.primary
                 : colorScheme.onSurfaceVariant,
           ),
+
           const SizedBox(width: 5),
+
           Text(
-            completed ? 'Completed' : 'Pending',
+            text,
             style: theme.textTheme.labelMedium?.copyWith(
               color: completed
                   ? colorScheme.primary
@@ -253,13 +315,16 @@ class _InfoLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+
     final colorScheme = theme.colorScheme;
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Icon(icon, size: 18, color: colorScheme.onSurfaceVariant),
+
         const SizedBox(width: 7),
+
         Expanded(
           child: Text(
             text,
