@@ -1,10 +1,3 @@
-# EduPlan authentication and role authorization.
-#
-# Roles:
-# - student
-# - teacher
-# - admin
-
 import os
 import time
 from typing import Optional
@@ -41,11 +34,6 @@ TOKEN_LIFETIME_SECONDS = (
 )
 
 router = APIRouter()
-
-
-# ---------------------------------------------------------
-# JWT
-# ---------------------------------------------------------
 
 
 def issue_token(
@@ -127,11 +115,6 @@ async def require_auth(
     return user_id
 
 
-# ---------------------------------------------------------
-# Role authorization
-# ---------------------------------------------------------
-
-
 def require_role(
     *allowed_roles: str,
 ):
@@ -176,11 +159,6 @@ require_teacher_or_admin = require_role(
 )
 
 
-# ---------------------------------------------------------
-# Passwords
-# ---------------------------------------------------------
-
-
 def hash_password(
     password: str,
 ) -> str:
@@ -202,11 +180,6 @@ def verify_password(
 
     except ValueError:
         return False
-
-
-# ---------------------------------------------------------
-# User serialization
-# ---------------------------------------------------------
 
 
 def user_to_json(
@@ -252,11 +225,7 @@ def user_to_json(
 
     return {
         "id": user["id"],
-
-        # Keep "name" for compatibility
-        # with the Lab 5 conformance suite.
         "name": user["name"],
-
         "fullName": user["name"],
         "email": user["email"],
         "role": user["role"],
@@ -267,12 +236,10 @@ def user_to_json(
         "department": (
             user["department"] or ""
         ),
+        "admissionYear": (
+            user["admission_year"]
+        ),
     }
-
-
-# ---------------------------------------------------------
-# Authentication routes
-# ---------------------------------------------------------
 
 
 @router.post(
@@ -281,15 +248,6 @@ def user_to_json(
 async def register(
     request: Request,
 ):
-    """
-    Legacy registration endpoint.
-
-    It is temporarily preserved so the Lab 5
-    conformance contract remains valid.
-
-    The final mobile application will not expose
-    self-registration in the UI.
-    """
     body = await read_json_body(
         request
     )
@@ -353,9 +311,10 @@ async def register(
           role,
           faculty,
           department,
+          admission_year,
           created_at
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, NULL, ?)
         """,
         (
             email,

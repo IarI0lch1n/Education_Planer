@@ -12,6 +12,7 @@ class AdminModel extends ChangeNotifier {
   final AdminRepository _repository;
 
   bool _isLoading = false;
+
   String? _error;
 
   List<Student> _students = const [];
@@ -80,17 +81,23 @@ class AdminModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  // =======================================================
+  // STUDENTS
+  // =======================================================
+
   Future<String?> createStudent({
     required String fullName,
     required String email,
     required String password,
     required int groupId,
+    required int admissionYear,
   }) async {
     final result = await _repository.createStudent(
       fullName: fullName,
       email: email,
       password: password,
       groupId: groupId,
+      admissionYear: admissionYear,
     );
 
     switch (result) {
@@ -113,6 +120,7 @@ class AdminModel extends ChangeNotifier {
     required String fullName,
     required String email,
     required int groupId,
+    required int admissionYear,
     String? password,
   }) async {
     final result = await _repository.updateStudent(
@@ -120,6 +128,7 @@ class AdminModel extends ChangeNotifier {
       fullName: fullName,
       email: email,
       groupId: groupId,
+      admissionYear: admissionYear,
       password: password,
     );
 
@@ -161,6 +170,10 @@ class AdminModel extends ChangeNotifier {
         return message;
     }
   }
+
+  // =======================================================
+  // TEACHERS
+  // =======================================================
 
   Future<String?> createTeacher({
     required String fullName,
@@ -248,6 +261,10 @@ class AdminModel extends ChangeNotifier {
     }
   }
 
+  // =======================================================
+  // GROUPS
+  // =======================================================
+
   Future<String?> createGroup({
     required String name,
     required String faculty,
@@ -333,6 +350,10 @@ class AdminModel extends ChangeNotifier {
         return message;
     }
   }
+
+  // =======================================================
+  // COMMON
+  // =======================================================
 
   void clear() {
     _students = const [];

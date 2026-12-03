@@ -27,27 +27,28 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS groups (
-  id          INTEGER PRIMARY KEY AUTOINCREMENT,
-  name        TEXT    NOT NULL UNIQUE,
-  faculty     TEXT    NOT NULL,
-  department  TEXT    NOT NULL,
-  study_year  INTEGER NOT NULL,
-  created_at  TEXT    NOT NULL,
-  admission_year INTEGER NOT NULL
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  name           TEXT    NOT NULL UNIQUE,
+  faculty        TEXT    NOT NULL,
+  department     TEXT    NOT NULL,
+  study_year     INTEGER NOT NULL,
+  admission_year INTEGER,
+  created_at     TEXT    NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS users (
-  id            INTEGER PRIMARY KEY AUTOINCREMENT,
-  email         TEXT    NOT NULL UNIQUE,
-  password_hash TEXT    NOT NULL,
-  name          TEXT    NOT NULL,
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  email          TEXT    NOT NULL UNIQUE,
+  password_hash  TEXT    NOT NULL,
+  name           TEXT    NOT NULL,
 
-  role          TEXT    NOT NULL DEFAULT 'student',
-  group_id      INTEGER REFERENCES groups (id),
-  faculty       TEXT    NOT NULL DEFAULT '',
-  department    TEXT    NOT NULL DEFAULT '',
+  role           TEXT    NOT NULL DEFAULT 'student',
+  group_id       INTEGER REFERENCES groups (id),
+  faculty        TEXT    NOT NULL DEFAULT '',
+  department     TEXT    NOT NULL DEFAULT '',
+  admission_year INTEGER,
 
-  created_at    TEXT    NOT NULL
+  created_at     TEXT    NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS notes (
@@ -264,6 +265,12 @@ _ensure_column(
     "department TEXT NOT NULL DEFAULT ''",
 )
 
+_ensure_column(
+    "users",
+    "admission_year INTEGER",
+)
+
+
 # ---------------------------------------------------------
 # Group migration
 # ---------------------------------------------------------
@@ -273,6 +280,7 @@ _ensure_column(
     "groups",
     "admission_year INTEGER",
 )
+
 
 # ---------------------------------------------------------
 # Course migration
@@ -396,15 +404,17 @@ def _seed_default_group():
           faculty,
           department,
           study_year,
+          admission_year,
           created_at
         )
-        VALUES (?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?)
         """,
         (
             "TI-236",
             "FCIM",
             "Software Engineering and Automation",
             3,
+            2023,
             now_iso(),
         ),
     )
@@ -413,7 +423,9 @@ def _seed_default_group():
 def _migrate_demo_student():
     group = conn.execute(
         """
-        SELECT id
+        SELECT
+          id,
+          admission_year
         FROM groups
         WHERE name = ?
         """,
@@ -432,15 +444,42 @@ def _migrate_demo_student():
           role = 'student',
           group_id = ?,
           faculty = ?,
-          department = ?
+          department = ?,
+          admission_year = COALESCE(
+            admission_year,
+            ?
+          )
         WHERE email = ?
         """,
         (
             group["id"],
             "FCIM",
             "Software Engineering and Automation",
+            group["admission_year"],
             "student@test.md",
         ),
+    )
+
+
+def _migrate_student_admission_years():
+    conn.execute(
+        """
+        UPDATE users
+        SET admission_year = (
+          SELECT g.admission_year
+          FROM groups g
+          WHERE g.id = users.group_id
+        )
+        WHERE role = 'student'
+          AND admission_year IS NULL
+          AND group_id IS NOT NULL
+          AND EXISTS (
+            SELECT 1
+            FROM groups g
+            WHERE g.id = users.group_id
+              AND g.admission_year IS NOT NULL
+          )
+        """
     )
 
 
@@ -550,6 +589,7 @@ def _migrate_course_groups():
 
 _seed_default_group()
 _migrate_demo_student()
+_migrate_student_admission_years()
 _seed_app_settings()
 
 _migrate_course_teachers()

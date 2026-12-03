@@ -4,17 +4,21 @@ import '../domain/teacher.dart';
 import 'result.dart';
 
 abstract class AdminRepository {
-  Future<Result<List<Student>>> fetchStudents();
+  Future<Result<List<Student>>>
+      fetchStudents();
 
-  Future<Result<List<Teacher>>> fetchTeachers();
+  Future<Result<List<Teacher>>>
+      fetchTeachers();
 
-  Future<Result<List<AcademicGroup>>> fetchGroups();
+  Future<Result<List<AcademicGroup>>>
+      fetchGroups();
 
   Future<Result<Student>> createStudent({
     required String fullName,
     required String email,
     required String password,
     required int groupId,
+    required int admissionYear,
   });
 
   Future<Result<Student>> updateStudent({
@@ -22,10 +26,13 @@ abstract class AdminRepository {
     required String fullName,
     required String email,
     required int groupId,
+    required int admissionYear,
     String? password,
   });
 
-  Future<Result<void>> deleteStudent(int id);
+  Future<Result<void>> deleteStudent(
+    int id,
+  );
 
   Future<Result<Teacher>> createTeacher({
     required String fullName,
@@ -44,9 +51,12 @@ abstract class AdminRepository {
     String? password,
   });
 
-  Future<Result<void>> deleteTeacher(int id);
+  Future<Result<void>> deleteTeacher(
+    int id,
+  );
 
-  Future<Result<AcademicGroup>> createGroup({
+  Future<Result<AcademicGroup>>
+      createGroup({
     required String name,
     required String faculty,
     required String department,
@@ -54,7 +64,8 @@ abstract class AdminRepository {
     required int admissionYear,
   });
 
-  Future<Result<AcademicGroup>> updateGroup({
+  Future<Result<AcademicGroup>>
+      updateGroup({
     required int id,
     required String name,
     required String faculty,
@@ -63,5 +74,7 @@ abstract class AdminRepository {
     required int admissionYear,
   });
 
-  Future<Result<void>> deleteGroup(int id);
+  Future<Result<void>> deleteGroup(
+    int id,
+  );
 }

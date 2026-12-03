@@ -232,6 +232,10 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
   }
 }
 
+// =========================================================
+// HEADER
+// =========================================================
+
 class _AdminHeader extends StatelessWidget {
   final String name;
 
@@ -481,8 +485,11 @@ class _StudentsViewState extends State<_StudentsView> {
       model.groups.map((group) => _groupTypeFromName(group.name)),
     );
 
+    // Important:
+    // admission year belongs to the student,
+    // not to the group.
     final admissionYears = _uniqueInts(
-      model.groups.map((group) => group.admissionYear).whereType<int>(),
+      model.students.map((student) => student.admissionYear).whereType<int>(),
     );
 
     final students = model.students.where((student) {
@@ -504,7 +511,7 @@ class _StudentsViewState extends State<_StudentsView> {
           _groupTypeFromName(group?.name ?? '') == _groupType;
 
       final matchesAdmission =
-          _admissionYear == null || group?.admissionYear == _admissionYear;
+          _admissionYear == null || student.admissionYear == _admissionYear;
 
       final matchesGroupNumber =
           groupNumber.isEmpty ||
@@ -628,9 +635,9 @@ class _StudentsViewState extends State<_StudentsView> {
                   DataCell(Text(student.group?.name ?? '—')),
                   DataCell(
                     Text(
-                      student.group?.admissionYear == null
+                      student.admissionYear == null
                           ? '—'
-                          : '${student.group!.admissionYear}',
+                          : '${student.admissionYear}',
                     ),
                   ),
                   DataCell(Text(student.faculty)),
@@ -1213,7 +1220,7 @@ class _GroupsViewState extends State<_GroupsView> {
 }
 
 // =========================================================
-// COMMON LIST LAYOUT
+// LIST LAYOUT
 // =========================================================
 
 class _AdminListLayout extends StatelessWidget {
@@ -1471,7 +1478,11 @@ class _StudentDialogState extends State<_StudentDialog> {
 
   final _passwordController = TextEditingController();
 
-  int? _groupId;
+  String? _groupType;
+
+  String? _groupNumber;
+
+  late int _admissionYear;
 
   bool _saving = false;
 
@@ -1483,13 +1494,24 @@ class _StudentDialogState extends State<_StudentDialog> {
   void initState() {
     super.initState();
 
-    _nameController = TextEditingController(
-      text: widget.student?.fullName ?? '',
-    );
+    final student = widget.student;
 
-    _emailController = TextEditingController(text: widget.student?.email ?? '');
+    _nameController = TextEditingController(text: student?.fullName ?? '');
 
-    _groupId = widget.student?.group?.id;
+    _emailController = TextEditingController(text: student?.email ?? '');
+
+    final currentGroup = student?.group;
+
+    if (currentGroup != null) {
+      _groupType = _groupTypeFromName(currentGroup.name);
+
+      _groupNumber = _groupNumberFromName(currentGroup.name);
+    }
+
+    _admissionYear =
+        student?.admissionYear ??
+        currentGroup?.admissionYear ??
+        DateTime.now().year;
   }
 
   @override
@@ -1501,8 +1523,38 @@ class _StudentDialogState extends State<_StudentDialog> {
     super.dispose();
   }
 
+  AcademicGroup? _selectedGroup(List<AcademicGroup> groups) {
+    if (_groupType == null || _groupNumber == null) {
+      return null;
+    }
+
+    for (final group in groups) {
+      final type = _groupTypeFromName(group.name);
+
+      final number = _groupNumberFromName(group.name);
+
+      if (type == _groupType && number == _groupNumber) {
+        return group;
+      }
+    }
+
+    return null;
+  }
+
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) {
+      return;
+    }
+
+    final groups = context.read<AdminModel>().groups;
+
+    final selectedGroup = _selectedGroup(groups);
+
+    if (selectedGroup == null) {
+      setState(() {
+        _error = 'Selected group does not exist.';
+      });
+
       return;
     }
 
@@ -1518,7 +1570,8 @@ class _StudentDialogState extends State<_StudentDialog> {
             id: widget.student!.id,
             fullName: _nameController.text.trim(),
             email: _emailController.text.trim(),
-            groupId: _groupId!,
+            groupId: selectedGroup.id,
+            admissionYear: _admissionYear,
             password: _passwordController.text.trim().isEmpty
                 ? null
                 : _passwordController.text,
@@ -1527,7 +1580,8 @@ class _StudentDialogState extends State<_StudentDialog> {
             fullName: _nameController.text.trim(),
             email: _emailController.text.trim(),
             password: _passwordController.text,
-            groupId: _groupId!,
+            groupId: selectedGroup.id,
+            admissionYear: _admissionYear,
           );
 
     if (!mounted) {
@@ -1550,20 +1604,37 @@ class _StudentDialogState extends State<_StudentDialog> {
   Widget build(BuildContext context) {
     final groups = context.watch<AdminModel>().groups;
 
-    AcademicGroup? selectedGroup;
+    final groupTypes = _uniqueStrings(
+      groups.map((group) => _groupTypeFromName(group.name)),
+    );
 
-    for (final group in groups) {
-      if (group.id == _groupId) {
-        selectedGroup = group;
+    final groupNumbers = _groupType == null
+        ? <String>[]
+        : _uniqueStrings(
+            groups
+                .where((group) => _groupTypeFromName(group.name) == _groupType)
+                .map((group) => _groupNumberFromName(group.name)),
+          );
 
-        break;
-      }
+    final selectedGroup = _selectedGroup(groups);
+
+    final currentYear = DateTime.now().year;
+
+    final admissionYears = List<int>.generate(
+      20,
+      (index) => currentYear - index,
+    );
+
+    if (!admissionYears.contains(_admissionYear)) {
+      admissionYears.add(_admissionYear);
+
+      admissionYears.sort((a, b) => b.compareTo(a));
     }
 
     return AlertDialog(
       title: Text(_editing ? 'Edit student' : 'New student'),
       content: SizedBox(
-        width: 520,
+        width: 560,
         child: SingleChildScrollView(
           child: Form(
             key: _formKey,
@@ -1633,33 +1704,118 @@ class _StudentDialogState extends State<_StudentDialog> {
 
                 const SizedBox(height: 14),
 
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        initialValue: _groupType,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Group',
+                          prefixIcon: Icon(Icons.groups_outlined),
+                        ),
+                        items: groupTypes.map((type) {
+                          return DropdownMenuItem<String>(
+                            value: type,
+                            child: Text(type),
+                          );
+                        }).toList(),
+                        onChanged: _saving
+                            ? null
+                            : (value) {
+                                setState(() {
+                                  if (_groupType != value) {
+                                    _groupNumber = null;
+                                  }
+
+                                  _groupType = value;
+                                });
+                              },
+                        validator: (value) {
+                          if (value == null) {
+                            return 'Group is required';
+                          }
+
+                          return null;
+                        },
+                      ),
+                    ),
+
+                    const SizedBox(width: 14),
+
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        key: ValueKey('$_groupType-$_groupNumber'),
+                        initialValue: groupNumbers.contains(_groupNumber)
+                            ? _groupNumber
+                            : null,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Group number',
+                          prefixIcon: Icon(Icons.tag),
+                        ),
+                        items: groupNumbers.map((number) {
+                          return DropdownMenuItem<String>(
+                            value: number,
+                            child: Text(number),
+                          );
+                        }).toList(),
+                        onChanged: _saving || _groupType == null
+                            ? null
+                            : (value) {
+                                setState(() {
+                                  _groupNumber = value;
+
+                                  final group = _selectedGroup(groups);
+
+                                  // For a new student we use the
+                                  // group's cohort year as a useful
+                                  // default, but the administrator
+                                  // can change it independently.
+                                  if (!_editing &&
+                                      group?.admissionYear != null) {
+                                    _admissionYear = group!.admissionYear!;
+                                  }
+                                });
+                              },
+                        validator: (value) {
+                          if (value == null) {
+                            return 'Group number is required';
+                          }
+
+                          return null;
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 14),
+
                 DropdownButtonFormField<int>(
-                  initialValue: _groupId,
-                  isExpanded: true,
+                  initialValue: _admissionYear,
                   decoration: const InputDecoration(
-                    labelText: 'Group',
-                    prefixIcon: Icon(Icons.groups_outlined),
+                    labelText: 'Student admission year',
+                    prefixIcon: Icon(Icons.calendar_month_outlined),
                   ),
-                  items: groups.map((group) {
+                  items: admissionYears.map((year) {
                     return DropdownMenuItem<int>(
-                      value: group.id,
-                      child: Text(group.name),
+                      value: year,
+                      child: Text('$year'),
                     );
                   }).toList(),
                   onChanged: _saving
                       ? null
                       : (value) {
+                          if (value == null) {
+                            return;
+                          }
+
                           setState(() {
-                            _groupId = value;
+                            _admissionYear = value;
                           });
                         },
-                  validator: (value) {
-                    if (value == null) {
-                      return 'Group is required';
-                    }
-
-                    return null;
-                  },
                 ),
 
                 if (selectedGroup != null) ...[
@@ -1667,10 +1823,12 @@ class _StudentDialogState extends State<_StudentDialog> {
 
                   _InfoBox(
                     text:
+                        'Selected group: ${selectedGroup.name}\n'
                         '${selectedGroup.faculty} · '
                         '${selectedGroup.department}\n'
-                        'Admission: '
-                        '${selectedGroup.admissionYear ?? '—'}',
+                        'Group admission year: '
+                        '${selectedGroup.admissionYear ?? '—'}\n'
+                        'Student admission year: $_admissionYear',
                   ),
                 ],
 
@@ -2137,7 +2295,7 @@ class _GroupDialogState extends State<_GroupDialog> {
                 DropdownButtonFormField<int>(
                   initialValue: _admissionYear,
                   decoration: const InputDecoration(
-                    labelText: 'Admission year',
+                    labelText: 'Group admission year',
                     prefixIcon: Icon(Icons.school_outlined),
                   ),
                   items: admissionYears.map((year) {
@@ -2350,10 +2508,6 @@ List<int> _uniqueInts(Iterable<int> values) {
   return result;
 }
 
-/// Example:
-///
-/// TI-236 -> TI
-/// FAF-211 -> FAF
 String _groupTypeFromName(String name) {
   final value = name.trim();
 
@@ -2370,12 +2524,8 @@ String _groupTypeFromName(String name) {
   return value.substring(0, separator).trim();
 }
 
-/// Example:
-///
-/// TI-236 -> 236
-/// FAF-211 -> 211
 String _groupNumberFromName(String name) {
-  final value = name.trim().toLowerCase();
+  final value = name.trim();
 
   if (value.isEmpty) {
     return '';

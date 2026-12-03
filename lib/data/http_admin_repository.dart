@@ -111,6 +111,10 @@ class HttpAdminRepository implements AdminRepository {
     }
   }
 
+  // =======================================================
+  // STUDENTS
+  // =======================================================
+
   @override
   Future<Result<List<Student>>> fetchStudents() async {
     final result = await _request(
@@ -140,6 +144,77 @@ class HttpAdminRepository implements AdminRepository {
   }
 
   @override
+  Future<Result<Student>> createStudent({
+    required String fullName,
+    required String email,
+    required String password,
+    required int groupId,
+    required int admissionYear,
+  }) async {
+    final result = await _request(
+      method: 'POST',
+      uri: Uri.parse('$baseUrl/admin/students'),
+      expectedStatuses: {201},
+      body: {
+        'fullName': fullName,
+        'email': email,
+        'password': password,
+        'groupId': groupId,
+        'admissionYear': admissionYear,
+      },
+    );
+
+    switch (result) {
+      case Ok<Map<String, dynamic>>(value: final body):
+        return Ok(Student.fromJson(body));
+
+      case Err<Map<String, dynamic>>(message: final message):
+        return Err(message);
+    }
+  }
+
+  @override
+  Future<Result<Student>> updateStudent({
+    required int id,
+    required String fullName,
+    required String email,
+    required int groupId,
+    required int admissionYear,
+    String? password,
+  }) async {
+    final result = await _request(
+      method: 'PUT',
+      uri: Uri.parse('$baseUrl/admin/students/$id'),
+      expectedStatuses: {200},
+      body: {
+        'fullName': fullName,
+        'email': email,
+        'groupId': groupId,
+        'admissionYear': admissionYear,
+        if (password != null && password.trim().isNotEmpty)
+          'password': password,
+      },
+    );
+
+    switch (result) {
+      case Ok<Map<String, dynamic>>(value: final body):
+        return Ok(Student.fromJson(body));
+
+      case Err<Map<String, dynamic>>(message: final message):
+        return Err(message);
+    }
+  }
+
+  @override
+  Future<Result<void>> deleteStudent(int id) {
+    return _delete('/admin/students/$id');
+  }
+
+  // =======================================================
+  // TEACHERS
+  // =======================================================
+
+  @override
   Future<Result<List<Teacher>>> fetchTeachers() async {
     final result = await _request(
       method: 'GET',
@@ -165,97 +240,6 @@ class HttpAdminRepository implements AdminRepository {
       case Err<Map<String, dynamic>>(message: final message):
         return Err(message);
     }
-  }
-
-  @override
-  Future<Result<List<AcademicGroup>>> fetchGroups() async {
-    final result = await _request(
-      method: 'GET',
-      uri: Uri.parse('$baseUrl/groups'),
-      expectedStatuses: {200},
-    );
-
-    switch (result) {
-      case Ok<Map<String, dynamic>>(value: final body):
-        final items = body['items'];
-
-        if (items is! List<dynamic>) {
-          return const Err('Ответ сервера имеет неверный формат');
-        }
-
-        return Ok(
-          items
-              .whereType<Map<String, dynamic>>()
-              .map(AcademicGroup.fromJson)
-              .toList(),
-        );
-
-      case Err<Map<String, dynamic>>(message: final message):
-        return Err(message);
-    }
-  }
-
-  @override
-  Future<Result<Student>> createStudent({
-    required String fullName,
-    required String email,
-    required String password,
-    required int groupId,
-  }) async {
-    final result = await _request(
-      method: 'POST',
-      uri: Uri.parse('$baseUrl/admin/students'),
-      expectedStatuses: {201},
-      body: {
-        'fullName': fullName,
-        'email': email,
-        'password': password,
-        'groupId': groupId,
-      },
-    );
-
-    switch (result) {
-      case Ok<Map<String, dynamic>>(value: final body):
-        return Ok(Student.fromJson(body));
-
-      case Err<Map<String, dynamic>>(message: final message):
-        return Err(message);
-    }
-  }
-
-  @override
-  Future<Result<Student>> updateStudent({
-    required int id,
-    required String fullName,
-    required String email,
-    required int groupId,
-    String? password,
-  }) async {
-    final result = await _request(
-      method: 'PUT',
-      uri: Uri.parse('$baseUrl/admin/students/$id'),
-      expectedStatuses: {200},
-      body: {
-        'fullName': fullName,
-        'email': email,
-        'groupId': groupId,
-        if (password != null && password.trim().isNotEmpty)
-          'password': password,
-      },
-    );
-
-    switch (result) {
-      case Ok<Map<String, dynamic>>(value: final body):
-        return Ok(Student.fromJson(body));
-
-      case Err<Map<String, dynamic>>(message: final message):
-        return Err(message);
-    }
-  }
-
-  @override
-  Future<Result<void>> deleteStudent(int id) {
-    return _delete('/admin/students/$id');
   }
 
   @override
@@ -323,6 +307,38 @@ class HttpAdminRepository implements AdminRepository {
   @override
   Future<Result<void>> deleteTeacher(int id) {
     return _delete('/admin/teachers/$id');
+  }
+
+  // =======================================================
+  // GROUPS
+  // =======================================================
+
+  @override
+  Future<Result<List<AcademicGroup>>> fetchGroups() async {
+    final result = await _request(
+      method: 'GET',
+      uri: Uri.parse('$baseUrl/groups'),
+      expectedStatuses: {200},
+    );
+
+    switch (result) {
+      case Ok<Map<String, dynamic>>(value: final body):
+        final items = body['items'];
+
+        if (items is! List<dynamic>) {
+          return const Err('Ответ сервера имеет неверный формат');
+        }
+
+        return Ok(
+          items
+              .whereType<Map<String, dynamic>>()
+              .map(AcademicGroup.fromJson)
+              .toList(),
+        );
+
+      case Err<Map<String, dynamic>>(message: final message):
+        return Err(message);
+    }
   }
 
   @override

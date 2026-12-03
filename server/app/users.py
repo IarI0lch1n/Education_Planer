@@ -2,7 +2,8 @@
 #
 # Admin:
 # - creates accounts;
-# - edits student/teacher information.
+# - edits student/teacher information;
+# - deletes accounts.
 #
 # Teacher/Admin:
 # - can list students.
@@ -33,17 +34,22 @@ from .db import (
 )
 
 from .errors import (
+    conflict,
     email_taken,
     json_response,
     not_found,
     read_json_body,
     string_field,
     validation_error,
-    conflict,
 )
 
 
 router = APIRouter()
+
+
+# ---------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------
 
 
 def _int_or_none(
@@ -58,6 +64,7 @@ def _int_or_none(
     if isinstance(value, str):
         try:
             return int(value)
+
         except ValueError:
             return None
 
@@ -75,7 +82,9 @@ def _find_user(
             FROM users
             WHERE id = ?
             """,
-            (user_id,),
+            (
+                user_id,
+            ),
         ).fetchone()
 
     return conn.execute(
@@ -113,7 +122,9 @@ def _validate_group(
         FROM groups
         WHERE id = ?
         """,
-        (group_id,),
+        (
+            group_id,
+        ),
     ).fetchone()
 
     if group is None:
@@ -123,6 +134,26 @@ def _validate_group(
         )
 
     return group
+
+
+def _validate_admission_year(
+    value,
+) -> int:
+    year = _int_or_none(
+        value
+    )
+
+    if (
+        year is None
+        or year < 1990
+        or year > 2100
+    ):
+        raise validation_error(
+            "admissionYear must be between "
+            "1990 and 2100"
+        )
+
+    return year
 
 
 def _ensure_unique_email(
@@ -136,8 +167,11 @@ def _ensure_unique_email(
             FROM users
             WHERE email = ?
             """,
-            (email,),
+            (
+                email,
+            ),
         ).fetchone()
+
     else:
         existing = conn.execute(
             """
@@ -157,7 +191,7 @@ def _ensure_unique_email(
 
 
 # ---------------------------------------------------------
-# Lists
+# Students list
 # ---------------------------------------------------------
 
 
@@ -172,7 +206,10 @@ async def list_students(
 ):
     search = (
         request.query_params
-        .get("search", "")
+        .get(
+            "search",
+            "",
+        )
         .strip()
     )
 
@@ -208,7 +245,9 @@ async def list_students(
           AND group_id = ?
         """
 
-        args.append(group_id)
+        args.append(
+            group_id
+        )
 
     sql += """
         ORDER BY name
@@ -222,10 +261,14 @@ async def list_students(
     return json_response(
         {
             "items": [
-                user_to_json(row)
+                user_to_json(
+                    row
+                )
                 for row in rows
             ],
-            "total": len(rows),
+            "total": len(
+                rows
+            ),
         }
     )
 
@@ -250,8 +293,15 @@ async def get_student(
         )
 
     return json_response(
-        user_to_json(student)
+        user_to_json(
+            student
+        )
     )
+
+
+# ---------------------------------------------------------
+# Teachers list
+# ---------------------------------------------------------
 
 
 @router.get(
@@ -265,7 +315,10 @@ async def list_teachers(
 ):
     search = (
         request.query_params
-        .get("search", "")
+        .get(
+            "search",
+            "",
+        )
         .strip()
     )
 
@@ -295,10 +348,14 @@ async def list_teachers(
     return json_response(
         {
             "items": [
-                user_to_json(row)
+                user_to_json(
+                    row
+                )
                 for row in rows
             ],
-            "total": len(rows),
+            "total": len(
+                rows
+            ),
         }
     )
 
@@ -323,7 +380,9 @@ async def get_teacher(
         )
 
     return json_response(
-        user_to_json(teacher)
+        user_to_json(
+            teacher
+        )
     )
 
 
@@ -366,7 +425,17 @@ async def create_student(
     )
 
     group_id = _int_or_none(
-        body.get("groupId")
+        body.get(
+            "groupId"
+        )
+    )
+
+    admission_year = (
+        _validate_admission_year(
+            body.get(
+                "admissionYear"
+            )
+        )
     )
 
     if full_name is None:
@@ -374,7 +443,9 @@ async def create_student(
             "fullName is required"
         )
 
-    _validate_email(email)
+    _validate_email(
+        email
+    )
 
     if password is None:
         raise validation_error(
@@ -420,9 +491,10 @@ async def create_student(
           group_id,
           faculty,
           department,
+          admission_year,
           created_at
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             email,
@@ -434,6 +506,7 @@ async def create_student(
             group_id,
             faculty,
             department,
+            admission_year,
             now_iso(),
         ),
     )
@@ -444,7 +517,9 @@ async def create_student(
     )
 
     return json_response(
-        user_to_json(student),
+        user_to_json(
+            student
+        ),
         status=201,
     )
 
@@ -494,7 +569,17 @@ async def update_student(
     )
 
     group_id = _int_or_none(
-        body.get("groupId")
+        body.get(
+            "groupId"
+        )
+    )
+
+    admission_year = (
+        _validate_admission_year(
+            body.get(
+                "admissionYear"
+            )
+        )
     )
 
     if full_name is None:
@@ -502,7 +587,9 @@ async def update_student(
             "fullName is required"
         )
 
-    _validate_email(email)
+    _validate_email(
+        email
+    )
 
     if group_id is None:
         raise validation_error(
@@ -548,7 +635,8 @@ async def update_student(
               name = ?,
               group_id = ?,
               faculty = ?,
-              department = ?
+              department = ?,
+              admission_year = ?
             WHERE id = ?
             """,
             (
@@ -557,6 +645,7 @@ async def update_student(
                 group_id,
                 faculty,
                 department,
+                admission_year,
                 student_id,
             ),
         )
@@ -571,7 +660,8 @@ async def update_student(
               name = ?,
               group_id = ?,
               faculty = ?,
-              department = ?
+              department = ?,
+              admission_year = ?
             WHERE id = ?
             """,
             (
@@ -583,6 +673,7 @@ async def update_student(
                 group_id,
                 faculty,
                 department,
+                admission_year,
                 student_id,
             ),
         )
@@ -593,7 +684,9 @@ async def update_student(
     )
 
     return json_response(
-        user_to_json(updated)
+        user_to_json(
+            updated
+        )
     )
 
 
@@ -650,7 +743,9 @@ async def create_teacher(
             "fullName is required"
         )
 
-    _validate_email(email)
+    _validate_email(
+        email
+    )
 
     if password is None:
         raise validation_error(
@@ -681,9 +776,10 @@ async def create_teacher(
           group_id,
           faculty,
           department,
+          admission_year,
           created_at
         )
-        VALUES (?, ?, ?, ?, NULL, ?, ?, ?)
+        VALUES (?, ?, ?, ?, NULL, ?, ?, NULL, ?)
         """,
         (
             email,
@@ -704,7 +800,9 @@ async def create_teacher(
     )
 
     return json_response(
-        user_to_json(teacher),
+        user_to_json(
+            teacher
+        ),
         status=201,
     )
 
@@ -768,7 +866,9 @@ async def update_teacher(
             "fullName is required"
         )
 
-    _validate_email(email)
+    _validate_email(
+        email
+    )
 
     if faculty is None:
         raise validation_error(
@@ -840,8 +940,11 @@ async def update_teacher(
     )
 
     return json_response(
-        user_to_json(updated)
+        user_to_json(
+            updated
+        )
     )
+
 
 # ---------------------------------------------------------
 # Delete student
@@ -902,6 +1005,7 @@ async def delete_student(
             ),
         )
 
+        # Legacy Lab 5 assignments.
         conn.execute(
             """
             DELETE FROM assignments
@@ -913,6 +1017,7 @@ async def delete_student(
             ),
         )
 
+        # Legacy Lab 5 courses.
         conn.execute(
             """
             DELETE FROM courses
@@ -1003,7 +1108,8 @@ async def delete_teacher(
     ):
         raise conflict(
             "TEACHER_IN_USE",
-            "The teacher cannot be deleted while courses or assignments use this account",
+            "The teacher cannot be deleted while "
+            "courses or assignments use this account",
         )
 
     conn.execute(
