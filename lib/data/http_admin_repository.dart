@@ -5,6 +5,9 @@ import 'dart:io';
 import 'package:http/http.dart' as http;
 
 import '../domain/academic_group.dart';
+import '../domain/course.dart';
+import '../domain/schedule_change.dart';
+import '../domain/schedule_entry.dart';
 import '../domain/student.dart';
 import '../domain/teacher.dart';
 import 'admin_repository.dart';
@@ -41,12 +44,12 @@ class HttpAdminRepository implements AdminRepository {
 
   Future<Result<Map<String, dynamic>>> _request({
     required String method,
-    required Uri uri,
+    required String path,
     required Set<int> expectedStatuses,
     Map<String, dynamic>? body,
   }) async {
     try {
-      final request = http.Request(method, uri);
+      final request = http.Request(method, Uri.parse('$baseUrl$path'));
 
       request.headers.addAll(await _headers());
 
@@ -111,6 +114,16 @@ class HttpAdminRepository implements AdminRepository {
     }
   }
 
+  String _date(DateTime date) {
+    final year = date.year.toString().padLeft(4, '0');
+
+    final month = date.month.toString().padLeft(2, '0');
+
+    final day = date.day.toString().padLeft(2, '0');
+
+    return '$year-$month-$day';
+  }
+
   // =======================================================
   // STUDENTS
   // =======================================================
@@ -119,7 +132,7 @@ class HttpAdminRepository implements AdminRepository {
   Future<Result<List<Student>>> fetchStudents() async {
     final result = await _request(
       method: 'GET',
-      uri: Uri.parse('$baseUrl/students'),
+      path: '/students',
       expectedStatuses: {200},
     );
 
@@ -153,7 +166,7 @@ class HttpAdminRepository implements AdminRepository {
   }) async {
     final result = await _request(
       method: 'POST',
-      uri: Uri.parse('$baseUrl/admin/students'),
+      path: '/admin/students',
       expectedStatuses: {201},
       body: {
         'fullName': fullName,
@@ -164,13 +177,10 @@ class HttpAdminRepository implements AdminRepository {
       },
     );
 
-    switch (result) {
-      case Ok<Map<String, dynamic>>(value: final body):
-        return Ok(Student.fromJson(body));
-
-      case Err<Map<String, dynamic>>(message: final message):
-        return Err(message);
-    }
+    return switch (result) {
+      Ok<Map<String, dynamic>>(value: final body) => Ok(Student.fromJson(body)),
+      Err<Map<String, dynamic>>(message: final message) => Err(message),
+    };
   }
 
   @override
@@ -184,7 +194,7 @@ class HttpAdminRepository implements AdminRepository {
   }) async {
     final result = await _request(
       method: 'PUT',
-      uri: Uri.parse('$baseUrl/admin/students/$id'),
+      path: '/admin/students/$id',
       expectedStatuses: {200},
       body: {
         'fullName': fullName,
@@ -196,13 +206,10 @@ class HttpAdminRepository implements AdminRepository {
       },
     );
 
-    switch (result) {
-      case Ok<Map<String, dynamic>>(value: final body):
-        return Ok(Student.fromJson(body));
-
-      case Err<Map<String, dynamic>>(message: final message):
-        return Err(message);
-    }
+    return switch (result) {
+      Ok<Map<String, dynamic>>(value: final body) => Ok(Student.fromJson(body)),
+      Err<Map<String, dynamic>>(message: final message) => Err(message),
+    };
   }
 
   @override
@@ -218,7 +225,7 @@ class HttpAdminRepository implements AdminRepository {
   Future<Result<List<Teacher>>> fetchTeachers() async {
     final result = await _request(
       method: 'GET',
-      uri: Uri.parse('$baseUrl/teachers'),
+      path: '/teachers',
       expectedStatuses: {200},
     );
 
@@ -252,7 +259,7 @@ class HttpAdminRepository implements AdminRepository {
   }) async {
     final result = await _request(
       method: 'POST',
-      uri: Uri.parse('$baseUrl/admin/teachers'),
+      path: '/admin/teachers',
       expectedStatuses: {201},
       body: {
         'fullName': fullName,
@@ -263,13 +270,10 @@ class HttpAdminRepository implements AdminRepository {
       },
     );
 
-    switch (result) {
-      case Ok<Map<String, dynamic>>(value: final body):
-        return Ok(Teacher.fromJson(body));
-
-      case Err<Map<String, dynamic>>(message: final message):
-        return Err(message);
-    }
+    return switch (result) {
+      Ok<Map<String, dynamic>>(value: final body) => Ok(Teacher.fromJson(body)),
+      Err<Map<String, dynamic>>(message: final message) => Err(message),
+    };
   }
 
   @override
@@ -283,7 +287,7 @@ class HttpAdminRepository implements AdminRepository {
   }) async {
     final result = await _request(
       method: 'PUT',
-      uri: Uri.parse('$baseUrl/admin/teachers/$id'),
+      path: '/admin/teachers/$id',
       expectedStatuses: {200},
       body: {
         'fullName': fullName,
@@ -295,13 +299,10 @@ class HttpAdminRepository implements AdminRepository {
       },
     );
 
-    switch (result) {
-      case Ok<Map<String, dynamic>>(value: final body):
-        return Ok(Teacher.fromJson(body));
-
-      case Err<Map<String, dynamic>>(message: final message):
-        return Err(message);
-    }
+    return switch (result) {
+      Ok<Map<String, dynamic>>(value: final body) => Ok(Teacher.fromJson(body)),
+      Err<Map<String, dynamic>>(message: final message) => Err(message),
+    };
   }
 
   @override
@@ -317,7 +318,7 @@ class HttpAdminRepository implements AdminRepository {
   Future<Result<List<AcademicGroup>>> fetchGroups() async {
     final result = await _request(
       method: 'GET',
-      uri: Uri.parse('$baseUrl/groups'),
+      path: '/groups',
       expectedStatuses: {200},
     );
 
@@ -351,7 +352,7 @@ class HttpAdminRepository implements AdminRepository {
   }) async {
     final result = await _request(
       method: 'POST',
-      uri: Uri.parse('$baseUrl/admin/groups'),
+      path: '/admin/groups',
       expectedStatuses: {201},
       body: {
         'name': name,
@@ -362,13 +363,12 @@ class HttpAdminRepository implements AdminRepository {
       },
     );
 
-    switch (result) {
-      case Ok<Map<String, dynamic>>(value: final body):
-        return Ok(AcademicGroup.fromJson(body));
-
-      case Err<Map<String, dynamic>>(message: final message):
-        return Err(message);
-    }
+    return switch (result) {
+      Ok<Map<String, dynamic>>(value: final body) => Ok(
+        AcademicGroup.fromJson(body),
+      ),
+      Err<Map<String, dynamic>>(message: final message) => Err(message),
+    };
   }
 
   @override
@@ -382,7 +382,7 @@ class HttpAdminRepository implements AdminRepository {
   }) async {
     final result = await _request(
       method: 'PUT',
-      uri: Uri.parse('$baseUrl/admin/groups/$id'),
+      path: '/admin/groups/$id',
       expectedStatuses: {200},
       body: {
         'name': name,
@@ -393,9 +393,42 @@ class HttpAdminRepository implements AdminRepository {
       },
     );
 
+    return switch (result) {
+      Ok<Map<String, dynamic>>(value: final body) => Ok(
+        AcademicGroup.fromJson(body),
+      ),
+      Err<Map<String, dynamic>>(message: final message) => Err(message),
+    };
+  }
+
+  @override
+  Future<Result<void>> deleteGroup(int id) {
+    return _delete('/admin/groups/$id');
+  }
+
+  // =======================================================
+  // COURSES
+  // =======================================================
+
+  @override
+  Future<Result<List<Course>>> fetchCourses() async {
+    final result = await _request(
+      method: 'GET',
+      path: '/courses?page=1&limit=100',
+      expectedStatuses: {200},
+    );
+
     switch (result) {
       case Ok<Map<String, dynamic>>(value: final body):
-        return Ok(AcademicGroup.fromJson(body));
+        final items = body['items'];
+
+        if (items is! List<dynamic>) {
+          return const Err('Ответ сервера имеет неверный формат');
+        }
+
+        return Ok(
+          items.whereType<Map<String, dynamic>>().map(Course.fromJson).toList(),
+        );
 
       case Err<Map<String, dynamic>>(message: final message):
         return Err(message);
@@ -403,7 +436,378 @@ class HttpAdminRepository implements AdminRepository {
   }
 
   @override
-  Future<Result<void>> deleteGroup(int id) {
-    return _delete('/admin/groups/$id');
+  Future<Result<Course>> createCourse({
+    required String name,
+    required String code,
+    required int teacherId,
+    required List<int> groupIds,
+  }) async {
+    final result = await _request(
+      method: 'POST',
+      path: '/admin/courses',
+      expectedStatuses: {201},
+      body: {
+        'name': name,
+        'code': code,
+        'teacherId': teacherId,
+        'groupIds': groupIds,
+      },
+    );
+
+    return switch (result) {
+      Ok<Map<String, dynamic>>(value: final body) => Ok(Course.fromJson(body)),
+      Err<Map<String, dynamic>>(message: final message) => Err(message),
+    };
+  }
+
+  @override
+  Future<Result<Course>> updateCourse({
+    required int id,
+    required String name,
+    required String code,
+    required int teacherId,
+    required List<int> groupIds,
+  }) async {
+    final result = await _request(
+      method: 'PUT',
+      path: '/admin/courses/$id',
+      expectedStatuses: {200},
+      body: {
+        'name': name,
+        'code': code,
+        'teacherId': teacherId,
+        'groupIds': groupIds,
+      },
+    );
+
+    return switch (result) {
+      Ok<Map<String, dynamic>>(value: final body) => Ok(Course.fromJson(body)),
+      Err<Map<String, dynamic>>(message: final message) => Err(message),
+    };
+  }
+
+  @override
+  Future<Result<void>> deleteCourse(int id) {
+    return _delete('/admin/courses/$id');
+  }
+
+  // =======================================================
+  // SCHEDULE
+  // =======================================================
+
+  @override
+  Future<Result<List<ScheduleEntry>>> fetchSchedule() async {
+    final result = await _request(
+      method: 'GET',
+      path: '/schedule',
+      expectedStatuses: {200},
+    );
+
+    switch (result) {
+      case Ok<Map<String, dynamic>>(value: final body):
+        final items = body['items'];
+
+        if (items is! List<dynamic>) {
+          return const Err('Ответ сервера имеет неверный формат');
+        }
+
+        return Ok(
+          items
+              .whereType<Map<String, dynamic>>()
+              .map(ScheduleEntry.fromJson)
+              .toList(),
+        );
+
+      case Err<Map<String, dynamic>>(message: final message):
+        return Err(message);
+    }
+  }
+
+  @override
+  Future<Result<ScheduleEntry>> createScheduleEntry({
+    required int courseId,
+    required int teacherId,
+    required List<int> groupIds,
+    required String sessionType,
+    required String weekday,
+    required String startTime,
+    required String endTime,
+    required String room,
+    required String weekType,
+  }) async {
+    final result = await _request(
+      method: 'POST',
+      path: '/admin/schedule',
+      expectedStatuses: {201},
+      body: {
+        'courseId': courseId,
+        'teacherId': teacherId,
+        'groupIds': groupIds,
+        'sessionType': sessionType,
+        'weekday': weekday,
+        'startTime': startTime,
+        'endTime': endTime,
+        'room': room,
+        'weekType': weekType,
+      },
+    );
+
+    return switch (result) {
+      Ok<Map<String, dynamic>>(value: final body) => Ok(
+        ScheduleEntry.fromJson(body),
+      ),
+      Err<Map<String, dynamic>>(message: final message) => Err(message),
+    };
+  }
+
+  @override
+  Future<Result<ScheduleEntry>> updateScheduleEntry({
+    required int id,
+    required int courseId,
+    required int teacherId,
+    required List<int> groupIds,
+    required String sessionType,
+    required String weekday,
+    required String startTime,
+    required String endTime,
+    required String room,
+    required String weekType,
+  }) async {
+    final result = await _request(
+      method: 'PUT',
+      path: '/admin/schedule/$id',
+      expectedStatuses: {200},
+      body: {
+        'courseId': courseId,
+        'teacherId': teacherId,
+        'groupIds': groupIds,
+        'sessionType': sessionType,
+        'weekday': weekday,
+        'startTime': startTime,
+        'endTime': endTime,
+        'room': room,
+        'weekType': weekType,
+      },
+    );
+
+    return switch (result) {
+      Ok<Map<String, dynamic>>(value: final body) => Ok(
+        ScheduleEntry.fromJson(body),
+      ),
+      Err<Map<String, dynamic>>(message: final message) => Err(message),
+    };
+  }
+
+  @override
+  Future<Result<void>> deleteScheduleEntry(int id) {
+    return _delete('/admin/schedule/$id');
+  }
+
+  // =======================================================
+  // REPLACEMENTS
+  // =======================================================
+
+  @override
+  Future<Result<List<ScheduleReplacement>>> fetchReplacements() async {
+    final result = await _request(
+      method: 'GET',
+      path: '/admin/schedule/replacements',
+      expectedStatuses: {200},
+    );
+
+    switch (result) {
+      case Ok<Map<String, dynamic>>(value: final body):
+        final items = body['items'];
+
+        if (items is! List<dynamic>) {
+          return const Err('Ответ сервера имеет неверный формат');
+        }
+
+        return Ok(
+          items
+              .whereType<Map<String, dynamic>>()
+              .map(ScheduleReplacement.fromJson)
+              .toList(),
+        );
+
+      case Err<Map<String, dynamic>>(message: final message):
+        return Err(message);
+    }
+  }
+
+  @override
+  Future<Result<ScheduleReplacement>> createReplacement({
+    required int scheduleEntryId,
+    required DateTime date,
+    required int courseId,
+    required int teacherId,
+    required String sessionType,
+    required String startTime,
+    required String endTime,
+    required String room,
+    required String reason,
+  }) async {
+    final result = await _request(
+      method: 'POST',
+      path: '/admin/schedule/replacements',
+      expectedStatuses: {201},
+      body: {
+        'scheduleEntryId': scheduleEntryId,
+        'date': _date(date),
+        'courseId': courseId,
+        'teacherId': teacherId,
+        'sessionType': sessionType,
+        'startTime': startTime,
+        'endTime': endTime,
+        'room': room,
+        'reason': reason,
+      },
+    );
+
+    return switch (result) {
+      Ok<Map<String, dynamic>>(value: final body) => Ok(
+        ScheduleReplacement.fromJson(body),
+      ),
+      Err<Map<String, dynamic>>(message: final message) => Err(message),
+    };
+  }
+
+  @override
+  Future<Result<ScheduleReplacement>> updateReplacement({
+    required int id,
+    required int scheduleEntryId,
+    required DateTime date,
+    required int courseId,
+    required int teacherId,
+    required String sessionType,
+    required String startTime,
+    required String endTime,
+    required String room,
+    required String reason,
+  }) async {
+    final result = await _request(
+      method: 'PUT',
+      path: '/admin/schedule/replacements/$id',
+      expectedStatuses: {200},
+      body: {
+        'scheduleEntryId': scheduleEntryId,
+        'date': _date(date),
+        'courseId': courseId,
+        'teacherId': teacherId,
+        'sessionType': sessionType,
+        'startTime': startTime,
+        'endTime': endTime,
+        'room': room,
+        'reason': reason,
+      },
+    );
+
+    return switch (result) {
+      Ok<Map<String, dynamic>>(value: final body) => Ok(
+        ScheduleReplacement.fromJson(body),
+      ),
+      Err<Map<String, dynamic>>(message: final message) => Err(message),
+    };
+  }
+
+  @override
+  Future<Result<void>> deleteReplacement(int id) {
+    return _delete('/admin/schedule/replacements/$id');
+  }
+
+  // =======================================================
+  // SWAPS
+  // =======================================================
+
+  @override
+  Future<Result<List<ScheduleSwap>>> fetchSwaps() async {
+    final result = await _request(
+      method: 'GET',
+      path: '/admin/schedule/swaps',
+      expectedStatuses: {200},
+    );
+
+    switch (result) {
+      case Ok<Map<String, dynamic>>(value: final body):
+        final items = body['items'];
+
+        if (items is! List<dynamic>) {
+          return const Err('Ответ сервера имеет неверный формат');
+        }
+
+        return Ok(
+          items
+              .whereType<Map<String, dynamic>>()
+              .map(ScheduleSwap.fromJson)
+              .toList(),
+        );
+
+      case Err<Map<String, dynamic>>(message: final message):
+        return Err(message);
+    }
+  }
+
+  @override
+  Future<Result<ScheduleSwap>> createSwap({
+    required int firstScheduleEntryId,
+    required DateTime firstDate,
+    required int secondScheduleEntryId,
+    required DateTime secondDate,
+    required String reason,
+  }) async {
+    final result = await _request(
+      method: 'POST',
+      path: '/admin/schedule/swaps',
+      expectedStatuses: {201},
+      body: {
+        'firstScheduleEntryId': firstScheduleEntryId,
+        'firstDate': _date(firstDate),
+        'secondScheduleEntryId': secondScheduleEntryId,
+        'secondDate': _date(secondDate),
+        'reason': reason,
+      },
+    );
+
+    return switch (result) {
+      Ok<Map<String, dynamic>>(value: final body) => Ok(
+        ScheduleSwap.fromJson(body),
+      ),
+      Err<Map<String, dynamic>>(message: final message) => Err(message),
+    };
+  }
+
+  @override
+  Future<Result<ScheduleSwap>> updateSwap({
+    required String id,
+    required int firstScheduleEntryId,
+    required DateTime firstDate,
+    required int secondScheduleEntryId,
+    required DateTime secondDate,
+    required String reason,
+  }) async {
+    final result = await _request(
+      method: 'PUT',
+      path: '/admin/schedule/swaps/$id',
+      expectedStatuses: {200},
+      body: {
+        'firstScheduleEntryId': firstScheduleEntryId,
+        'firstDate': _date(firstDate),
+        'secondScheduleEntryId': secondScheduleEntryId,
+        'secondDate': _date(secondDate),
+        'reason': reason,
+      },
+    );
+
+    return switch (result) {
+      Ok<Map<String, dynamic>>(value: final body) => Ok(
+        ScheduleSwap.fromJson(body),
+      ),
+      Err<Map<String, dynamic>>(message: final message) => Err(message),
+    };
+  }
+
+  @override
+  Future<Result<void>> deleteSwap(String id) {
+    return _delete('/admin/schedule/swaps/$id');
   }
 }

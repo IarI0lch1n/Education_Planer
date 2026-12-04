@@ -11,6 +11,10 @@ import '../../models/assignment_model.dart';
 import '../../models/course_model.dart';
 import '../../models/schedule_model.dart';
 import '../../models/user_model.dart';
+import '../../widgets/theme_settings_button.dart';
+
+import 'courses_admin_view.dart';
+import 'schedule_admin_view.dart';
 
 class AdminPanelScreen extends StatefulWidget {
   const AdminPanelScreen({super.key});
@@ -217,16 +221,8 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
       1 => const _StudentsView(),
       2 => const _TeachersView(),
       3 => const _GroupsView(),
-      4 => const _ComingSoonView(
-        icon: Icons.menu_book_outlined,
-        title: 'Courses',
-        text: 'Course management will be connected in the next step.',
-      ),
-      5 => const _ComingSoonView(
-        icon: Icons.calendar_month_outlined,
-        title: 'Schedule',
-        text: 'Schedule management will be connected in the next step.',
-      ),
+      4 => const CoursesAdminView(),
+      5 => const ScheduleAdminView(),
       _ => const SizedBox.shrink(),
     };
   }
@@ -268,6 +264,10 @@ class _AdminHeader extends StatelessWidget {
               ],
             ),
           ),
+
+          const ThemeSettingsButton(),
+
+          const SizedBox(width: 4),
 
           IconButton(
             tooltip: 'Refresh',
@@ -333,6 +333,16 @@ class _OverviewView extends StatelessWidget {
               icon: Icons.groups_outlined,
               label: 'Groups',
               value: '${model.groups.length}',
+            ),
+            _OverviewCard(
+              icon: Icons.menu_book_outlined,
+              label: 'Courses',
+              value: '${model.courses.length}',
+            ),
+            _OverviewCard(
+              icon: Icons.calendar_month_outlined,
+              label: 'Lessons',
+              value: '${model.schedule.length}',
             ),
           ],
         ),
@@ -414,9 +424,7 @@ class _StudentsViewState extends State<_StudentsView> {
   bool _filtersVisible = false;
 
   String? _faculty;
-
   String? _department;
-
   String? _groupType;
 
   int? _admissionYear;
@@ -485,9 +493,6 @@ class _StudentsViewState extends State<_StudentsView> {
       model.groups.map((group) => _groupTypeFromName(group.name)),
     );
 
-    // Important:
-    // admission year belongs to the student,
-    // not to the group.
     final admissionYears = _uniqueInts(
       model.students.map((student) => student.admissionYear).whereType<int>(),
     );
@@ -515,7 +520,9 @@ class _StudentsViewState extends State<_StudentsView> {
 
       final matchesGroupNumber =
           groupNumber.isEmpty ||
-          _groupNumberFromName(group?.name ?? '').contains(groupNumber);
+          _groupNumberFromName(group?.name ?? '')
+              .toLowerCase()
+              .contains(groupNumber);
 
       return matchesSearch &&
           matchesFaculty &&
@@ -527,9 +534,12 @@ class _StudentsViewState extends State<_StudentsView> {
 
     return _AdminListLayout(
       title: 'Students',
-      subtitle: '${students.length} of ${model.students.length} students',
+      subtitle:
+          '${students.length} of '
+          '${model.students.length} students',
       buttonLabel: 'New student',
       buttonIcon: Icons.add,
+
       onAdd: model.groups.isEmpty
           ? null
           : () {
@@ -540,18 +550,23 @@ class _StudentsViewState extends State<_StudentsView> {
                 },
               );
             },
+
       onSearch: (value) {
         setState(() {
           _query = value;
         });
       },
+
       filtersVisible: _filtersVisible,
+
       activeFilterCount: _activeFilters,
+
       onToggleFilters: () {
         setState(() {
           _filtersVisible = !_filtersVisible;
         });
       },
+
       filters: _FilterPanel(
         onClear: _clearFilters,
         children: [
@@ -614,6 +629,7 @@ class _StudentsViewState extends State<_StudentsView> {
           ),
         ],
       ),
+
       child: Card(
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -658,7 +674,6 @@ class _StudentsViewState extends State<_StudentsView> {
                           },
                           icon: const Icon(Icons.edit_outlined),
                         ),
-
                         IconButton(
                           tooltip: 'Delete student',
                           color: Theme.of(context).colorScheme.error,
@@ -684,7 +699,8 @@ class _StudentsViewState extends State<_StudentsView> {
       context,
       title: 'Delete student?',
       message:
-          'Delete ${student.fullName} (${student.email})?\n\n'
+          'Delete ${student.fullName} '
+          '(${student.email})?\n\n'
           'This operation cannot be undone.',
     );
 
@@ -700,7 +716,6 @@ class _StudentsViewState extends State<_StudentsView> {
 
     if (error != null) {
       _showError(context, error);
-
       return;
     }
 
@@ -727,7 +742,6 @@ class _TeachersViewState extends State<_TeachersView> {
   bool _filtersVisible = false;
 
   String? _faculty;
-
   String? _department;
 
   int get _activeFilters {
@@ -781,9 +795,12 @@ class _TeachersViewState extends State<_TeachersView> {
 
     return _AdminListLayout(
       title: 'Teachers',
-      subtitle: '${teachers.length} of ${model.teachers.length} teachers',
+      subtitle:
+          '${teachers.length} of '
+          '${model.teachers.length} teachers',
       buttonLabel: 'New teacher',
       buttonIcon: Icons.add,
+
       onAdd: () {
         showDialog<void>(
           context: context,
@@ -792,18 +809,23 @@ class _TeachersViewState extends State<_TeachersView> {
           },
         );
       },
+
       onSearch: (value) {
         setState(() {
           _query = value;
         });
       },
+
       filtersVisible: _filtersVisible,
+
       activeFilterCount: _activeFilters,
+
       onToggleFilters: () {
         setState(() {
           _filtersVisible = !_filtersVisible;
         });
       },
+
       filters: _FilterPanel(
         onClear: _clearFilters,
         children: [
@@ -817,7 +839,6 @@ class _TeachersViewState extends State<_TeachersView> {
               });
             },
           ),
-
           _StringFilter(
             label: 'Department',
             value: _department,
@@ -830,6 +851,7 @@ class _TeachersViewState extends State<_TeachersView> {
           ),
         ],
       ),
+
       child: Card(
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -864,7 +886,6 @@ class _TeachersViewState extends State<_TeachersView> {
                           },
                           icon: const Icon(Icons.edit_outlined),
                         ),
-
                         IconButton(
                           tooltip: 'Delete teacher',
                           color: Theme.of(context).colorScheme.error,
@@ -890,7 +911,8 @@ class _TeachersViewState extends State<_TeachersView> {
       context,
       title: 'Delete teacher?',
       message:
-          'Delete ${teacher.fullName} (${teacher.email})?\n\n'
+          'Delete ${teacher.fullName} '
+          '(${teacher.email})?\n\n'
           'Teachers assigned to courses or assignments cannot be deleted.',
     );
 
@@ -906,7 +928,6 @@ class _TeachersViewState extends State<_TeachersView> {
 
     if (error != null) {
       _showError(context, error);
-
       return;
     }
 
@@ -935,9 +956,7 @@ class _GroupsViewState extends State<_GroupsView> {
   bool _filtersVisible = false;
 
   String? _faculty;
-
   String? _department;
-
   String? _groupType;
 
   int? _admissionYear;
@@ -1022,7 +1041,7 @@ class _GroupsViewState extends State<_GroupsView> {
       final matchesDepartment =
           _department == null || group.department == _department;
 
-      final matchesGroupType =
+      final matchesGroup =
           _groupType == null || _groupTypeFromName(group.name) == _groupType;
 
       final matchesAdmission =
@@ -1030,21 +1049,24 @@ class _GroupsViewState extends State<_GroupsView> {
 
       final matchesNumber =
           groupNumber.isEmpty ||
-          _groupNumberFromName(group.name).contains(groupNumber);
+          _groupNumberFromName(group.name).toLowerCase().contains(groupNumber);
 
       return matchesSearch &&
           matchesFaculty &&
           matchesDepartment &&
-          matchesGroupType &&
+          matchesGroup &&
           matchesAdmission &&
           matchesNumber;
     }).toList();
 
     return _AdminListLayout(
       title: 'Groups',
-      subtitle: '${groups.length} of ${model.groups.length} groups',
+      subtitle:
+          '${groups.length} of '
+          '${model.groups.length} groups',
       buttonLabel: 'New group',
       buttonIcon: Icons.add,
+
       onAdd: () {
         showDialog<void>(
           context: context,
@@ -1053,18 +1075,23 @@ class _GroupsViewState extends State<_GroupsView> {
           },
         );
       },
+
       onSearch: (value) {
         setState(() {
           _query = value;
         });
       },
+
       filtersVisible: _filtersVisible,
+
       activeFilterCount: _activeFilters,
+
       onToggleFilters: () {
         setState(() {
           _filtersVisible = !_filtersVisible;
         });
       },
+
       filters: _FilterPanel(
         onClear: _clearFilters,
         children: [
@@ -1127,6 +1154,7 @@ class _GroupsViewState extends State<_GroupsView> {
           ),
         ],
       ),
+
       child: Card(
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -1169,7 +1197,6 @@ class _GroupsViewState extends State<_GroupsView> {
                           },
                           icon: const Icon(Icons.edit_outlined),
                         ),
-
                         IconButton(
                           tooltip: 'Delete group',
                           color: Theme.of(context).colorScheme.error,
@@ -1211,7 +1238,6 @@ class _GroupsViewState extends State<_GroupsView> {
 
     if (error != null) {
       _showError(context, error);
-
       return;
     }
 
@@ -1220,7 +1246,7 @@ class _GroupsViewState extends State<_GroupsView> {
 }
 
 // =========================================================
-// LIST LAYOUT
+// COMMON LIST LAYOUT
 // =========================================================
 
 class _AdminListLayout extends StatelessWidget {
@@ -1479,7 +1505,6 @@ class _StudentDialogState extends State<_StudentDialog> {
   final _passwordController = TextEditingController();
 
   String? _groupType;
-
   String? _groupNumber;
 
   late int _admissionYear;
@@ -1529,11 +1554,8 @@ class _StudentDialogState extends State<_StudentDialog> {
     }
 
     for (final group in groups) {
-      final type = _groupTypeFromName(group.name);
-
-      final number = _groupNumberFromName(group.name);
-
-      if (type == _groupType && number == _groupNumber) {
+      if (_groupTypeFromName(group.name) == _groupType &&
+          _groupNumberFromName(group.name) == _groupNumber) {
         return group;
       }
     }
@@ -1554,7 +1576,6 @@ class _StudentDialogState extends State<_StudentDialog> {
       setState(() {
         _error = 'Selected group does not exist.';
       });
-
       return;
     }
 
@@ -1593,7 +1614,6 @@ class _StudentDialogState extends State<_StudentDialog> {
         _saving = false;
         _error = error;
       });
-
       return;
     }
 
@@ -1769,10 +1789,6 @@ class _StudentDialogState extends State<_StudentDialog> {
 
                                   final group = _selectedGroup(groups);
 
-                                  // For a new student we use the
-                                  // group's cohort year as a useful
-                                  // default, but the administrator
-                                  // can change it independently.
                                   if (!_editing &&
                                       group?.admissionYear != null) {
                                     _admissionYear = group!.admissionYear!;
@@ -1970,7 +1986,6 @@ class _TeacherDialogState extends State<_TeacherDialog> {
         _saving = false;
         _error = error;
       });
-
       return;
     }
 
@@ -2206,7 +2221,6 @@ class _GroupDialogState extends State<_GroupDialog> {
         _saving = false;
         _error = error;
       });
-
       return;
     }
 
@@ -2367,7 +2381,7 @@ class _GroupDialogState extends State<_GroupDialog> {
 }
 
 // =========================================================
-// COMMON
+// SMALL COMMON WIDGETS / HELPERS
 // =========================================================
 
 class _InfoBox extends StatelessWidget {
@@ -2387,47 +2401,6 @@ class _InfoBox extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(text),
-    );
-  }
-}
-
-class _ComingSoonView extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String text;
-
-  const _ComingSoonView({
-    required this.icon,
-    required this.title,
-    required this.text,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(40),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 52,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-
-              const SizedBox(height: 16),
-
-              Text(title, style: Theme.of(context).textTheme.headlineSmall),
-
-              const SizedBox(height: 8),
-
-              Text(text),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
@@ -2481,11 +2454,15 @@ Future<bool> _confirmDelete(
 }
 
 void _showError(BuildContext context, String message) {
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
 }
 
 void _showSuccess(BuildContext context, String message) {
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
 }
 
 List<String> _uniqueStrings(Iterable<String> values) {

@@ -23,7 +23,6 @@ class ScheduleScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final model = context.watch<ScheduleModel>();
-
     final user = context.watch<UserModel>().user;
 
     return Scaffold(
@@ -53,7 +52,24 @@ class ScheduleScreen extends StatelessWidget {
     }
 
     if (week == null) {
-      return const Center(child: Text('Schedule is not available.'));
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.calendar_month_outlined, size: 48),
+            const SizedBox(height: 12),
+            const Text('Schedule is not available.'),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: () {
+                context.read<ScheduleModel>().loadCurrent();
+              },
+              icon: const Icon(Icons.refresh),
+              label: const Text('Refresh'),
+            ),
+          ],
+        ),
+      );
     }
 
     final theme = Theme.of(context);
@@ -72,13 +88,14 @@ class ScheduleScreen extends StatelessWidget {
       onRefresh: () {
         return context.read<ScheduleModel>().loadCurrent();
       },
-
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-
         padding: const EdgeInsets.all(16),
-
         children: [
+          // ===================================================
+          // WEEK HEADER
+          // ===================================================
+
           Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
@@ -126,6 +143,8 @@ class ScheduleScreen extends StatelessWidget {
                   ),
                 ),
 
+                const SizedBox(width: 10),
+
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
@@ -149,23 +168,43 @@ class ScheduleScreen extends StatelessWidget {
 
           const SizedBox(height: 24),
 
+          // ===================================================
+          // EMPTY SCHEDULE
+          // ===================================================
           if (model.entries.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 48),
-              child: Center(
-                child: Text(
-                  'No classes scheduled '
-                  'for this week.',
-                ),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 48),
+              child: Column(
+                children: [
+                  Icon(
+                    Icons.event_busy_outlined,
+                    size: 42,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  Text(
+                    'No classes scheduled '
+                    'for this week.',
+                    style: theme.textTheme.bodyLarge,
+                    textAlign: TextAlign.center,
+                  ),
+                ],
               ),
             ),
 
-          ...weekdays.map(
-            (weekday) =>
-                _DaySection(weekday: weekday, entries: model.forDay(weekday)),
-          ),
+          // ===================================================
+          // DAYS
+          // ===================================================
+          ...weekdays.map((weekday) {
+            return _DaySection(
+              weekday: weekday,
+              entries: model.forDay(weekday),
+            );
+          }),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: 24),
         ],
       ),
     );
@@ -193,6 +232,10 @@ class ScheduleScreen extends StatelessWidget {
   }
 }
 
+// =========================================================
+// DAY
+// =========================================================
+
 class _DaySection extends StatelessWidget {
   final String weekday;
 
@@ -211,21 +254,29 @@ class _DaySection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(weekday, style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            weekday,
+            style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(fontWeight: FontWeight.bold),
+          ),
 
           const SizedBox(height: 10),
 
-          ...entries.map(
-            (entry) => Padding(
+          ...entries.map((entry) {
+            return Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: _ScheduleCard(entry: entry),
-            ),
-          ),
+            );
+          }),
         ],
       ),
     );
   }
 }
+
+// =========================================================
+// SCHEDULE CARD
+// =========================================================
 
 class _ScheduleCard extends StatelessWidget {
   final ScheduleEntry entry;
@@ -266,159 +317,182 @@ class _ScheduleCard extends StatelessWidget {
                   '${course.id}',
                 );
               },
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(width: 6, color: sessionColor),
 
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+        // IMPORTANT:
+        // No Row with CrossAxisAlignment.stretch here.
+        // It causes infinite vertical constraints inside ListView.
+        child: Container(
+          decoration: BoxDecoration(
+            border: Border(left: BorderSide(color: sessionColor, width: 6)),
+          ),
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // ===============================================
+              // TIME
+              // ===============================================
+
+              Container(
+                width: 74,
+                padding: const EdgeInsets.symmetric(
+                  vertical: 10,
+                  horizontal: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: sessionColor,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Container(
-                      width: 74,
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      decoration: BoxDecoration(
-                        color: sessionColor,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        children: [
-                          Text(
-                            entry.startTime,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: foreground,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          Text(
-                            entry.endTime,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: foreground.withValues(alpha: 0.82),
-                            ),
-                          ),
-                        ],
+                    Text(
+                      entry.startTime,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: foreground,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
 
-                    const SizedBox(width: 14),
+                    const SizedBox(height: 2),
 
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 6,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              _TypeBadge(
-                                text: entry.sessionTypeLabel,
-                                color: sessionColor,
-                                foreground: foreground,
-                              ),
-
-                              if (entry.isReplacement)
-                                _ReplacementBadge(
-                                  isSwap: entry.replacementKind == 'swap',
-                                ),
-                            ],
-                          ),
-
-                          const SizedBox(height: 8),
-
-                          if (course?.code.isNotEmpty == true)
-                            Text(
-                              course!.code,
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: sessionColor,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-
-                          Text(
-                            course?.name ?? 'Unknown course',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-
-                          const SizedBox(height: 8),
-
-                          _ScheduleDetail(
-                            icon: Icons.person_outline,
-                            text: teacher?.name ?? 'Teacher not assigned',
-                          ),
-
-                          const SizedBox(height: 5),
-
-                          _ScheduleDetail(
-                            icon: Icons.meeting_room_outlined,
-                            text: 'Room ${entry.room}',
-                          ),
-
-                          if (entry.groupsLabel.isNotEmpty) ...[
-                            const SizedBox(height: 5),
-
-                            _ScheduleDetail(
-                              icon: Icons.groups_outlined,
-                              text: entry.groupsLabel,
-                            ),
-                          ],
-
-                          if (entry.isReplacement &&
-                              entry.replacementReason.isNotEmpty) ...[
-                            const SizedBox(height: 10),
-
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: colorScheme.errorContainer.withValues(
-                                  alpha: 0.50,
-                                ),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Icon(
-                                    Icons.swap_horiz,
-                                    size: 18,
-                                    color: colorScheme.onErrorContainer,
-                                  ),
-
-                                  const SizedBox(width: 7),
-
-                                  Expanded(
-                                    child: Text(
-                                      entry.replacementReason,
-                                      style: TextStyle(
-                                        color: colorScheme.onErrorContainer,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ],
+                    Text(
+                      entry.endTime,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: foreground.withValues(alpha: 0.82),
                       ),
                     ),
-
-                    const Icon(Icons.chevron_right),
                   ],
                 ),
               ),
-            ),
-          ],
+
+              const SizedBox(width: 14),
+
+              // ===============================================
+              // CONTENT
+              // ===============================================
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        _TypeBadge(
+                          text: entry.sessionTypeLabel,
+                          color: sessionColor,
+                          foreground: foreground,
+                        ),
+
+                        if (entry.isReplacement)
+                          _ReplacementBadge(
+                            isSwap: entry.replacementKind == 'swap',
+                          ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 8),
+
+                    if (course?.code.isNotEmpty == true)
+                      Text(
+                        course!.code,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: sessionColor,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+
+                    const SizedBox(height: 2),
+
+                    Text(
+                      course?.name ?? 'Unknown course',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+
+                    const SizedBox(height: 10),
+
+                    _ScheduleDetail(
+                      icon: Icons.person_outline,
+                      text: teacher?.name ?? 'Teacher not assigned',
+                    ),
+
+                    const SizedBox(height: 5),
+
+                    _ScheduleDetail(
+                      icon: Icons.meeting_room_outlined,
+                      text: 'Room ${entry.room}',
+                    ),
+
+                    if (entry.groupsLabel.isNotEmpty) ...[
+                      const SizedBox(height: 5),
+
+                      _ScheduleDetail(
+                        icon: Icons.groups_outlined,
+                        text: entry.groupsLabel,
+                      ),
+                    ],
+
+                    if (entry.isReplacement &&
+                        entry.replacementReason.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: colorScheme.tertiaryContainer.withValues(
+                            alpha: 0.60,
+                          ),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              entry.replacementKind == 'swap'
+                                  ? Icons.swap_horiz
+                                  : Icons.published_with_changes,
+                              size: 18,
+                              color: colorScheme.onTertiaryContainer,
+                            ),
+
+                            const SizedBox(width: 7),
+
+                            Expanded(
+                              child: Text(
+                                entry.replacementReason,
+                                style: TextStyle(
+                                  color: colorScheme.onTertiaryContainer,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+
+              const SizedBox(width: 4),
+
+              Icon(Icons.chevron_right, color: colorScheme.onSurfaceVariant),
+            ],
+          ),
         ),
       ),
     );
   }
 }
+
+// =========================================================
+// TYPE BADGE
+// =========================================================
 
 class _TypeBadge extends StatelessWidget {
   final String text;
@@ -447,6 +521,10 @@ class _TypeBadge extends StatelessWidget {
     );
   }
 }
+
+// =========================================================
+// REPLACEMENT BADGE
+// =========================================================
 
 class _ReplacementBadge extends StatelessWidget {
   final bool isSwap;
@@ -488,6 +566,10 @@ class _ReplacementBadge extends StatelessWidget {
   }
 }
 
+// =========================================================
+// DETAIL ROW
+// =========================================================
+
 class _ScheduleDetail extends StatelessWidget {
   final IconData icon;
   final String text;
@@ -499,6 +581,7 @@ class _ScheduleDetail extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Icon(icon, size: 17, color: colorScheme.onSurfaceVariant),
 

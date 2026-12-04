@@ -3,6 +3,9 @@ import 'package:flutter/foundation.dart';
 import '../data/admin_repository.dart';
 import '../data/result.dart';
 import '../domain/academic_group.dart';
+import '../domain/course.dart';
+import '../domain/schedule_change.dart';
+import '../domain/schedule_entry.dart';
 import '../domain/student.dart';
 import '../domain/teacher.dart';
 
@@ -12,16 +15,24 @@ class AdminModel extends ChangeNotifier {
   final AdminRepository _repository;
 
   bool _isLoading = false;
+  bool _academicLoading = false;
 
   String? _error;
 
   List<Student> _students = const [];
-
   List<Teacher> _teachers = const [];
-
   List<AcademicGroup> _groups = const [];
 
+  List<Course> _courses = const [];
+  List<ScheduleEntry> _schedule = const [];
+
+  List<ScheduleReplacement> _replacements = const [];
+
+  List<ScheduleSwap> _swaps = const [];
+
   bool get isLoading => _isLoading;
+
+  bool get academicLoading => _academicLoading;
 
   String? get error => _error;
 
@@ -30,6 +41,15 @@ class AdminModel extends ChangeNotifier {
   List<Teacher> get teachers => List.unmodifiable(_teachers);
 
   List<AcademicGroup> get groups => List.unmodifiable(_groups);
+
+  List<Course> get courses => List.unmodifiable(_courses);
+
+  List<ScheduleEntry> get schedule => List.unmodifiable(_schedule);
+
+  List<ScheduleReplacement> get replacements =>
+      List.unmodifiable(_replacements);
+
+  List<ScheduleSwap> get swaps => List.unmodifiable(_swaps);
 
   Future<void> loadAll() async {
     _isLoading = true;
@@ -45,7 +65,6 @@ class AdminModel extends ChangeNotifier {
 
       case Err<List<AcademicGroup>>(message: final message):
         _finishWithError(message);
-
         return;
     }
 
@@ -57,7 +76,6 @@ class AdminModel extends ChangeNotifier {
 
       case Err<List<Student>>(message: final message):
         _finishWithError(message);
-
         return;
     }
 
@@ -69,16 +87,85 @@ class AdminModel extends ChangeNotifier {
 
       case Err<List<Teacher>>(message: final message):
         _finishWithError(message);
-
         return;
     }
 
-    _sortAll();
+    _sortPeople();
+
+    final academicError = await _loadAcademicData();
+
+    if (academicError != null) {
+      _finishWithError(academicError);
+      return;
+    }
 
     _isLoading = false;
     _error = null;
 
     notifyListeners();
+  }
+
+  Future<void> loadAcademic() async {
+    _academicLoading = true;
+    _error = null;
+
+    notifyListeners();
+
+    final error = await _loadAcademicData();
+
+    _academicLoading = false;
+
+    if (error != null) {
+      _error = error;
+    }
+
+    notifyListeners();
+  }
+
+  Future<String?> _loadAcademicData() async {
+    final courseResult = await _repository.fetchCourses();
+
+    switch (courseResult) {
+      case Ok<List<Course>>(value: final value):
+        _courses = value;
+
+      case Err<List<Course>>(message: final message):
+        return message;
+    }
+
+    final scheduleResult = await _repository.fetchSchedule();
+
+    switch (scheduleResult) {
+      case Ok<List<ScheduleEntry>>(value: final value):
+        _schedule = value;
+
+      case Err<List<ScheduleEntry>>(message: final message):
+        return message;
+    }
+
+    final replacementResult = await _repository.fetchReplacements();
+
+    switch (replacementResult) {
+      case Ok<List<ScheduleReplacement>>(value: final value):
+        _replacements = value;
+
+      case Err<List<ScheduleReplacement>>(message: final message):
+        return message;
+    }
+
+    final swapResult = await _repository.fetchSwaps();
+
+    switch (swapResult) {
+      case Ok<List<ScheduleSwap>>(value: final value):
+        _swaps = value;
+
+      case Err<List<ScheduleSwap>>(message: final message):
+        return message;
+    }
+
+    _sortAcademic();
+
+    return null;
   }
 
   // =======================================================
@@ -104,7 +191,7 @@ class AdminModel extends ChangeNotifier {
       case Ok<Student>(value: final value):
         _students = [..._students, value];
 
-        _sortAll();
+        _sortPeople();
 
         notifyListeners();
 
@@ -143,7 +230,7 @@ class AdminModel extends ChangeNotifier {
 
           _students = items;
 
-          _sortAll();
+          _sortPeople();
 
           notifyListeners();
         }
@@ -194,7 +281,7 @@ class AdminModel extends ChangeNotifier {
       case Ok<Teacher>(value: final value):
         _teachers = [..._teachers, value];
 
-        _sortAll();
+        _sortPeople();
 
         notifyListeners();
 
@@ -233,7 +320,7 @@ class AdminModel extends ChangeNotifier {
 
           _teachers = items;
 
-          _sortAll();
+          _sortPeople();
 
           notifyListeners();
         }
@@ -284,7 +371,7 @@ class AdminModel extends ChangeNotifier {
       case Ok<AcademicGroup>(value: final value):
         _groups = [..._groups, value];
 
-        _sortAll();
+        _sortPeople();
 
         notifyListeners();
 
@@ -323,7 +410,7 @@ class AdminModel extends ChangeNotifier {
 
           _groups = items;
 
-          _sortAll();
+          _sortPeople();
 
           notifyListeners();
         }
@@ -352,6 +439,310 @@ class AdminModel extends ChangeNotifier {
   }
 
   // =======================================================
+  // COURSES
+  // =======================================================
+
+  Future<String?> createCourse({
+    required String name,
+    required String code,
+    required int teacherId,
+    required List<int> groupIds,
+  }) async {
+    final result = await _repository.createCourse(
+      name: name,
+      code: code,
+      teacherId: teacherId,
+      groupIds: groupIds,
+    );
+
+    switch (result) {
+      case Ok<Course>():
+        await loadAcademic();
+        return _error;
+
+      case Err<Course>(message: final message):
+        return message;
+    }
+  }
+
+  Future<String?> updateCourse({
+    required int id,
+    required String name,
+    required String code,
+    required int teacherId,
+    required List<int> groupIds,
+  }) async {
+    final result = await _repository.updateCourse(
+      id: id,
+      name: name,
+      code: code,
+      teacherId: teacherId,
+      groupIds: groupIds,
+    );
+
+    switch (result) {
+      case Ok<Course>():
+        await loadAcademic();
+        return _error;
+
+      case Err<Course>(message: final message):
+        return message;
+    }
+  }
+
+  Future<String?> deleteCourse(int id) async {
+    final result = await _repository.deleteCourse(id);
+
+    switch (result) {
+      case Ok<void>():
+        await loadAcademic();
+        return _error;
+
+      case Err<void>(message: final message):
+        return message;
+    }
+  }
+
+  // =======================================================
+  // SCHEDULE
+  // =======================================================
+
+  Future<String?> createScheduleEntry({
+    required int courseId,
+    required int teacherId,
+    required List<int> groupIds,
+    required String sessionType,
+    required String weekday,
+    required String startTime,
+    required String endTime,
+    required String room,
+    required String weekType,
+  }) async {
+    final result = await _repository.createScheduleEntry(
+      courseId: courseId,
+      teacherId: teacherId,
+      groupIds: groupIds,
+      sessionType: sessionType,
+      weekday: weekday,
+      startTime: startTime,
+      endTime: endTime,
+      room: room,
+      weekType: weekType,
+    );
+
+    switch (result) {
+      case Ok<ScheduleEntry>():
+        await loadAcademic();
+        return _error;
+
+      case Err<ScheduleEntry>(message: final message):
+        return message;
+    }
+  }
+
+  Future<String?> updateScheduleEntry({
+    required int id,
+    required int courseId,
+    required int teacherId,
+    required List<int> groupIds,
+    required String sessionType,
+    required String weekday,
+    required String startTime,
+    required String endTime,
+    required String room,
+    required String weekType,
+  }) async {
+    final result = await _repository.updateScheduleEntry(
+      id: id,
+      courseId: courseId,
+      teacherId: teacherId,
+      groupIds: groupIds,
+      sessionType: sessionType,
+      weekday: weekday,
+      startTime: startTime,
+      endTime: endTime,
+      room: room,
+      weekType: weekType,
+    );
+
+    switch (result) {
+      case Ok<ScheduleEntry>():
+        await loadAcademic();
+        return _error;
+
+      case Err<ScheduleEntry>(message: final message):
+        return message;
+    }
+  }
+
+  Future<String?> deleteScheduleEntry(int id) async {
+    final result = await _repository.deleteScheduleEntry(id);
+
+    switch (result) {
+      case Ok<void>():
+        await loadAcademic();
+        return _error;
+
+      case Err<void>(message: final message):
+        return message;
+    }
+  }
+
+  // =======================================================
+  // REPLACEMENTS
+  // =======================================================
+
+  Future<String?> createReplacement({
+    required int scheduleEntryId,
+    required DateTime date,
+    required int courseId,
+    required int teacherId,
+    required String sessionType,
+    required String startTime,
+    required String endTime,
+    required String room,
+    required String reason,
+  }) async {
+    final result = await _repository.createReplacement(
+      scheduleEntryId: scheduleEntryId,
+      date: date,
+      courseId: courseId,
+      teacherId: teacherId,
+      sessionType: sessionType,
+      startTime: startTime,
+      endTime: endTime,
+      room: room,
+      reason: reason,
+    );
+
+    switch (result) {
+      case Ok<ScheduleReplacement>():
+        await loadAcademic();
+        return _error;
+
+      case Err<ScheduleReplacement>(message: final message):
+        return message;
+    }
+  }
+
+  Future<String?> updateReplacement({
+    required int id,
+    required int scheduleEntryId,
+    required DateTime date,
+    required int courseId,
+    required int teacherId,
+    required String sessionType,
+    required String startTime,
+    required String endTime,
+    required String room,
+    required String reason,
+  }) async {
+    final result = await _repository.updateReplacement(
+      id: id,
+      scheduleEntryId: scheduleEntryId,
+      date: date,
+      courseId: courseId,
+      teacherId: teacherId,
+      sessionType: sessionType,
+      startTime: startTime,
+      endTime: endTime,
+      room: room,
+      reason: reason,
+    );
+
+    switch (result) {
+      case Ok<ScheduleReplacement>():
+        await loadAcademic();
+        return _error;
+
+      case Err<ScheduleReplacement>(message: final message):
+        return message;
+    }
+  }
+
+  Future<String?> deleteReplacement(int id) async {
+    final result = await _repository.deleteReplacement(id);
+
+    switch (result) {
+      case Ok<void>():
+        await loadAcademic();
+        return _error;
+
+      case Err<void>(message: final message):
+        return message;
+    }
+  }
+
+  // =======================================================
+  // SWAPS
+  // =======================================================
+
+  Future<String?> createSwap({
+    required int firstScheduleEntryId,
+    required DateTime firstDate,
+    required int secondScheduleEntryId,
+    required DateTime secondDate,
+    required String reason,
+  }) async {
+    final result = await _repository.createSwap(
+      firstScheduleEntryId: firstScheduleEntryId,
+      firstDate: firstDate,
+      secondScheduleEntryId: secondScheduleEntryId,
+      secondDate: secondDate,
+      reason: reason,
+    );
+
+    switch (result) {
+      case Ok<ScheduleSwap>():
+        await loadAcademic();
+        return _error;
+
+      case Err<ScheduleSwap>(message: final message):
+        return message;
+    }
+  }
+
+  Future<String?> updateSwap({
+    required String id,
+    required int firstScheduleEntryId,
+    required DateTime firstDate,
+    required int secondScheduleEntryId,
+    required DateTime secondDate,
+    required String reason,
+  }) async {
+    final result = await _repository.updateSwap(
+      id: id,
+      firstScheduleEntryId: firstScheduleEntryId,
+      firstDate: firstDate,
+      secondScheduleEntryId: secondScheduleEntryId,
+      secondDate: secondDate,
+      reason: reason,
+    );
+
+    switch (result) {
+      case Ok<ScheduleSwap>():
+        await loadAcademic();
+        return _error;
+
+      case Err<ScheduleSwap>(message: final message):
+        return message;
+    }
+  }
+
+  Future<String?> deleteSwap(String id) async {
+    final result = await _repository.deleteSwap(id);
+
+    switch (result) {
+      case Ok<void>():
+        await loadAcademic();
+        return _error;
+
+      case Err<void>(message: final message):
+        return message;
+    }
+  }
+
+  // =======================================================
   // COMMON
   // =======================================================
 
@@ -360,8 +751,14 @@ class AdminModel extends ChangeNotifier {
     _teachers = const [];
     _groups = const [];
 
+    _courses = const [];
+    _schedule = const [];
+    _replacements = const [];
+    _swaps = const [];
+
     _error = null;
     _isLoading = false;
+    _academicLoading = false;
 
     notifyListeners();
   }
@@ -373,7 +770,7 @@ class AdminModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _sortAll() {
+  void _sortPeople() {
     _students = [..._students]
       ..sort(
         (a, b) => a.fullName.toLowerCase().compareTo(b.fullName.toLowerCase()),
@@ -386,5 +783,36 @@ class AdminModel extends ChangeNotifier {
 
     _groups = [..._groups]
       ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  }
+
+  void _sortAcademic() {
+    _courses = [..._courses]
+      ..sort((a, b) => a.code.toLowerCase().compareTo(b.code.toLowerCase()));
+
+    const weekdayOrder = {
+      'Monday': 1,
+      'Tuesday': 2,
+      'Wednesday': 3,
+      'Thursday': 4,
+      'Friday': 5,
+      'Saturday': 6,
+      'Sunday': 7,
+    };
+
+    _schedule = [..._schedule]
+      ..sort((a, b) {
+        final day = (weekdayOrder[a.weekday] ?? 99).compareTo(
+          weekdayOrder[b.weekday] ?? 99,
+        );
+
+        if (day != 0) {
+          return day;
+        }
+
+        return a.startTime.compareTo(b.startTime);
+      });
+
+    _replacements = [..._replacements]
+      ..sort((a, b) => a.date.compareTo(b.date));
   }
 }
