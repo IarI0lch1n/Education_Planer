@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../models/assignment_model.dart';
+import 'theme_settings_button.dart';
 
 class AppShell extends StatelessWidget {
   final StatefulNavigationShell navigationShell;
@@ -12,15 +13,28 @@ class AppShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: navigationShell,
+      body: Stack(
+        children: [
+          Positioned.fill(child: navigationShell),
+
+          Positioned(
+            top: MediaQuery.paddingOf(context).top + 4,
+            right: 6,
+            child: const ThemeSettingsButton(onAppBar: true),
+          ),
+        ],
+      ),
+
       bottomNavigationBar: NavigationBar(
         selectedIndex: navigationShell.currentIndex,
+
         onDestinationSelected: (index) {
           navigationShell.goBranch(
             index,
             initialLocation: index == navigationShell.currentIndex,
           );
         },
+
         destinations: [
           const NavigationDestination(
             icon: Icon(Icons.calendar_month_outlined),
@@ -45,6 +59,7 @@ class AppShell extends StatelessWidget {
               },
               child: const Icon(Icons.assignment_outlined),
             ),
+
             selectedIcon: Consumer<AssignmentModel>(
               builder: (context, model, child) {
                 return Badge(
@@ -55,6 +70,7 @@ class AppShell extends StatelessWidget {
               },
               child: const Icon(Icons.assignment),
             ),
+
             label: 'Assignments',
           ),
 

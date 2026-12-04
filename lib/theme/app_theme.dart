@@ -1,16 +1,37 @@
 import 'package:flutter/material.dart';
 
 class AppTheme {
-  static const Color seedColor = Color(0xFF3FAF98);
+  static const Color lightSeedColor = Color(0xFF3FAF98);
 
-  static const Color scaffoldColor = Color(0xFFF4FAF8);
+  static const Color darkSeedColor = Color(0xFF0C5C49);
+
+  static const Color lightScaffold = Color(0xFFF4FAF8);
+
+  static const Color darkScaffold = Color(0xFF101714);
 
   static ThemeData get light {
     final colorScheme = ColorScheme.fromSeed(
-      seedColor: seedColor,
+      seedColor: lightSeedColor,
       brightness: Brightness.light,
     );
 
+    return _build(colorScheme: colorScheme, scaffoldColor: lightScaffold);
+  }
+
+  static ThemeData get dark {
+    final colorScheme = ColorScheme.fromSeed(
+      seedColor: darkSeedColor,
+      brightness: Brightness.dark,
+      surface: const Color(0xFF161E1B),
+    );
+
+    return _build(colorScheme: colorScheme, scaffoldColor: darkScaffold);
+  }
+
+  static ThemeData _build({
+    required ColorScheme colorScheme,
+    required Color scaffoldColor,
+  }) {
     return ThemeData(
       useMaterial3: true,
 
@@ -39,7 +60,7 @@ class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.45),
+            color: colorScheme.outlineVariant.withValues(alpha: 0.55),
           ),
         ),
       ),

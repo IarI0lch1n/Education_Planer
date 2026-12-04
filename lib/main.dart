@@ -20,6 +20,7 @@ import 'models/group_model.dart';
 import 'models/schedule_model.dart';
 import 'models/student_model.dart';
 import 'models/teacher_model.dart';
+import 'models/theme_model.dart';
 import 'models/user_model.dart';
 
 import 'router.dart';
@@ -29,6 +30,10 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   final tokens = TokenStore();
+
+  final themeModel = ThemeModel();
+
+  await themeModel.load();
 
   final loggedIn = await tokens.read() != null;
 
@@ -91,6 +96,8 @@ Future<void> main() async {
   runApp(
     MultiProvider(
       providers: [
+        ChangeNotifierProvider.value(value: themeModel),
+
         Provider<AuthApi>.value(value: authApi),
 
         ChangeNotifierProvider(
@@ -159,10 +166,18 @@ class EduPlanApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = context.watch<ThemeModel>();
+
     return MaterialApp.router(
       debugShowCheckedModeBanner: false,
       title: 'EduPlan',
+
       theme: AppTheme.light,
+
+      darkTheme: AppTheme.dark,
+
+      themeMode: theme.themeMode,
+
       routerConfig: router,
     );
   }

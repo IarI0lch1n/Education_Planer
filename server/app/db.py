@@ -2,15 +2,15 @@
 #
 # Final project domain:
 # - users and roles;
-# - student groups;
+# - academic groups;
 # - courses;
 # - course <-> group relations;
-# - schedule entries;
+# - recurring schedule;
+# - lecture / seminar / laboratory sessions;
+# - schedule replacements;
+# - lesson swaps;
 # - assignments;
-# - assignment recipients and completion tracking.
-#
-# Legacy Lab 5 fields are preserved so previous
-# conformance tests continue to work.
+# - assignment completion tracking.
 
 import sqlite3
 
@@ -43,7 +43,10 @@ CREATE TABLE IF NOT EXISTS users (
   name           TEXT    NOT NULL,
 
   role           TEXT    NOT NULL DEFAULT 'student',
-  group_id       INTEGER REFERENCES groups (id),
+
+  group_id       INTEGER
+    REFERENCES groups (id),
+
   faculty        TEXT    NOT NULL DEFAULT '',
   department     TEXT    NOT NULL DEFAULT '',
   admission_year INTEGER,
@@ -53,7 +56,10 @@ CREATE TABLE IF NOT EXISTS users (
 
 CREATE TABLE IF NOT EXISTS notes (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id    INTEGER NOT NULL REFERENCES users (id),
+
+  user_id    INTEGER NOT NULL
+    REFERENCES users (id),
+
   title      TEXT    NOT NULL,
   content    TEXT    NOT NULL DEFAULT '',
   created_at TEXT    NOT NULL
@@ -63,7 +69,8 @@ CREATE TABLE IF NOT EXISTS courses (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
 
   -- Legacy Lab 5 owner.
-  user_id    INTEGER NOT NULL REFERENCES users (id),
+  user_id    INTEGER NOT NULL
+    REFERENCES users (id),
 
   name       TEXT    NOT NULL,
 
@@ -73,16 +80,23 @@ CREATE TABLE IF NOT EXISTS courses (
   weekday    TEXT    NOT NULL DEFAULT '',
   start_time TEXT    NOT NULL DEFAULT '',
 
-  -- Final-project fields.
+  -- Final project fields.
   code       TEXT    NOT NULL DEFAULT '',
-  teacher_id INTEGER REFERENCES users (id),
+
+  teacher_id INTEGER
+    REFERENCES users (id),
 
   created_at TEXT    NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS course_groups (
-  course_id INTEGER NOT NULL REFERENCES courses (id) ON DELETE CASCADE,
-  group_id  INTEGER NOT NULL REFERENCES groups (id) ON DELETE CASCADE,
+  course_id INTEGER NOT NULL
+    REFERENCES courses (id)
+    ON DELETE CASCADE,
+
+  group_id  INTEGER NOT NULL
+    REFERENCES groups (id)
+    ON DELETE CASCADE,
 
   PRIMARY KEY (
     course_id,
@@ -91,19 +105,38 @@ CREATE TABLE IF NOT EXISTS course_groups (
 );
 
 CREATE TABLE IF NOT EXISTS schedule_entries (
-  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
 
-  course_id  INTEGER NOT NULL REFERENCES courses (id) ON DELETE CASCADE,
-  group_id   INTEGER NOT NULL REFERENCES groups (id) ON DELETE CASCADE,
+  course_id    INTEGER NOT NULL
+    REFERENCES courses (id)
+    ON DELETE CASCADE,
 
-  weekday    TEXT    NOT NULL,
-  start_time TEXT    NOT NULL,
-  end_time   TEXT    NOT NULL,
-  room       TEXT    NOT NULL,
+  -- Legacy / primary group.
+  --
+  -- The final model uses schedule_entry_groups
+  -- because lectures may contain several groups.
+  group_id     INTEGER NOT NULL
+    REFERENCES groups (id)
+    ON DELETE CASCADE,
 
-  week_type  TEXT    NOT NULL DEFAULT 'all',
+  -- Teacher for this specific lesson.
+  --
+  -- It may be different from courses.teacher_id.
+  teacher_id   INTEGER
+    REFERENCES users (id),
 
-  created_at TEXT    NOT NULL,
+  -- lecture / seminar / laboratory
+  session_type TEXT NOT NULL DEFAULT 'lecture',
+
+  weekday      TEXT NOT NULL,
+  start_time   TEXT NOT NULL,
+  end_time     TEXT NOT NULL,
+  room         TEXT NOT NULL,
+
+  -- all / odd / even
+  week_type    TEXT NOT NULL DEFAULT 'all',
+
+  created_at   TEXT NOT NULL,
 
   UNIQUE (
     course_id,
@@ -111,6 +144,57 @@ CREATE TABLE IF NOT EXISTS schedule_entries (
     weekday,
     start_time,
     week_type
+  )
+);
+
+CREATE TABLE IF NOT EXISTS schedule_entry_groups (
+  schedule_entry_id INTEGER NOT NULL
+    REFERENCES schedule_entries (id)
+    ON DELETE CASCADE,
+
+  group_id INTEGER NOT NULL
+    REFERENCES groups (id)
+    ON DELETE CASCADE,
+
+  PRIMARY KEY (
+    schedule_entry_id,
+    group_id
+  )
+);
+
+CREATE TABLE IF NOT EXISTS schedule_replacements (
+  id                INTEGER PRIMARY KEY AUTOINCREMENT,
+
+  schedule_entry_id INTEGER NOT NULL
+    REFERENCES schedule_entries (id)
+    ON DELETE CASCADE,
+
+  replacement_date  TEXT NOT NULL,
+
+  course_id          INTEGER NOT NULL
+    REFERENCES courses (id)
+    ON DELETE CASCADE,
+
+  teacher_id         INTEGER
+    REFERENCES users (id),
+
+  session_type       TEXT NOT NULL DEFAULT 'lecture',
+
+  start_time         TEXT NOT NULL,
+  end_time           TEXT NOT NULL,
+  room               TEXT NOT NULL,
+
+  reason             TEXT NOT NULL DEFAULT '',
+
+  -- Non-null when replacement belongs to a
+  -- paired lesson swap.
+  swap_id            TEXT,
+
+  created_at         TEXT NOT NULL,
+
+  UNIQUE (
+    schedule_entry_id,
+    replacement_date
   )
 );
 
@@ -122,35 +206,43 @@ CREATE TABLE IF NOT EXISTS app_settings (
 CREATE TABLE IF NOT EXISTS assignments (
   id          INTEGER PRIMARY KEY AUTOINCREMENT,
 
-  -- Legacy Lab 5 owner.
-  -- For final assignments this is the teacher id.
-  user_id     INTEGER NOT NULL REFERENCES users (id),
+  user_id     INTEGER NOT NULL
+    REFERENCES users (id),
 
-  course_id   INTEGER NOT NULL REFERENCES courses (id) ON DELETE CASCADE,
+  course_id   INTEGER NOT NULL
+    REFERENCES courses (id)
+    ON DELETE CASCADE,
 
-  title       TEXT    NOT NULL,
-  deadline    TEXT    NOT NULL,
+  title       TEXT NOT NULL,
+  deadline    TEXT NOT NULL,
 
-  -- Legacy field kept for compatibility.
-  status      TEXT    NOT NULL,
+  -- Legacy field.
+  status      TEXT NOT NULL,
 
-  priority    TEXT    NOT NULL,
+  priority    TEXT NOT NULL,
 
-  -- Final-project fields.
-  teacher_id  INTEGER REFERENCES users (id),
-  description TEXT    NOT NULL DEFAULT '',
+  teacher_id  INTEGER
+    REFERENCES users (id),
 
-  created_at  TEXT    NOT NULL
+  description TEXT NOT NULL DEFAULT '',
+
+  created_at  TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS assignment_recipients (
-  assignment_id INTEGER NOT NULL REFERENCES assignments (id) ON DELETE CASCADE,
-  student_id    INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  assignment_id INTEGER NOT NULL
+    REFERENCES assignments (id)
+    ON DELETE CASCADE,
 
-  status        TEXT    NOT NULL DEFAULT 'assigned',
-  completed_at  TEXT,
+  student_id INTEGER NOT NULL
+    REFERENCES users (id)
+    ON DELETE CASCADE,
 
-  created_at    TEXT    NOT NULL,
+  status       TEXT NOT NULL DEFAULT 'assigned',
+
+  completed_at TEXT,
+
+  created_at   TEXT NOT NULL,
 
   PRIMARY KEY (
     assignment_id,
@@ -160,12 +252,15 @@ CREATE TABLE IF NOT EXISTS assignment_recipients (
 
 CREATE TABLE IF NOT EXISTS files (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id    INTEGER NOT NULL REFERENCES users (id),
-  name       TEXT    NOT NULL,
-  mime_type  TEXT    NOT NULL,
+
+  user_id    INTEGER NOT NULL
+    REFERENCES users (id),
+
+  name       TEXT NOT NULL,
+  mime_type  TEXT NOT NULL,
   size       INTEGER NOT NULL,
-  path       TEXT    NOT NULL,
-  created_at TEXT    NOT NULL
+  path       TEXT NOT NULL,
+  created_at TEXT NOT NULL
 );
 """
 
@@ -200,9 +295,9 @@ def now_iso():
     )
 
 
-# ---------------------------------------------------------
-# Generic migration helpers
-# ---------------------------------------------------------
+# =========================================================
+# MIGRATION HELPERS
+# =========================================================
 
 
 def _column_names(
@@ -240,9 +335,9 @@ def _ensure_column(
     )
 
 
-# ---------------------------------------------------------
-# User migration
-# ---------------------------------------------------------
+# =========================================================
+# USERS
+# =========================================================
 
 
 _ensure_column(
@@ -271,9 +366,9 @@ _ensure_column(
 )
 
 
-# ---------------------------------------------------------
-# Group migration
-# ---------------------------------------------------------
+# =========================================================
+# GROUPS
+# =========================================================
 
 
 _ensure_column(
@@ -282,9 +377,9 @@ _ensure_column(
 )
 
 
-# ---------------------------------------------------------
-# Course migration
-# ---------------------------------------------------------
+# =========================================================
+# COURSES
+# =========================================================
 
 
 _ensure_column(
@@ -298,9 +393,41 @@ _ensure_column(
 )
 
 
-# ---------------------------------------------------------
-# Assignment migration
-# ---------------------------------------------------------
+# =========================================================
+# SCHEDULE
+# =========================================================
+
+
+_ensure_column(
+    "schedule_entries",
+    "teacher_id INTEGER REFERENCES users(id)",
+)
+
+_ensure_column(
+    "schedule_entries",
+    "session_type TEXT NOT NULL DEFAULT 'lecture'",
+)
+
+
+# =========================================================
+# REPLACEMENTS
+# =========================================================
+
+
+_ensure_column(
+    "schedule_replacements",
+    "swap_id TEXT",
+)
+
+_ensure_column(
+    "schedule_replacements",
+    "session_type TEXT NOT NULL DEFAULT 'lecture'",
+)
+
+
+# =========================================================
+# ASSIGNMENTS
+# =========================================================
 
 
 _ensure_column(
@@ -314,9 +441,9 @@ _ensure_column(
 )
 
 
-# ---------------------------------------------------------
-# Indexes
-# ---------------------------------------------------------
+# =========================================================
+# INDEXES
+# =========================================================
 
 
 conn.execute(
@@ -355,6 +482,62 @@ conn.execute(
 conn.execute(
     """
     CREATE INDEX IF NOT EXISTS
+    idx_schedule_teacher_id
+    ON schedule_entries(teacher_id)
+    """
+)
+
+conn.execute(
+    """
+    CREATE INDEX IF NOT EXISTS
+    idx_schedule_session_type
+    ON schedule_entries(session_type)
+    """
+)
+
+conn.execute(
+    """
+    CREATE INDEX IF NOT EXISTS
+    idx_schedule_entry_groups_group
+    ON schedule_entry_groups(group_id)
+    """
+)
+
+conn.execute(
+    """
+    CREATE INDEX IF NOT EXISTS
+    idx_schedule_replacements_date
+    ON schedule_replacements(replacement_date)
+    """
+)
+
+conn.execute(
+    """
+    CREATE INDEX IF NOT EXISTS
+    idx_schedule_replacements_entry
+    ON schedule_replacements(schedule_entry_id)
+    """
+)
+
+conn.execute(
+    """
+    CREATE INDEX IF NOT EXISTS
+    idx_schedule_replacements_teacher
+    ON schedule_replacements(teacher_id)
+    """
+)
+
+conn.execute(
+    """
+    CREATE INDEX IF NOT EXISTS
+    idx_schedule_replacements_swap
+    ON schedule_replacements(swap_id)
+    """
+)
+
+conn.execute(
+    """
+    CREATE INDEX IF NOT EXISTS
     idx_assignments_teacher_id
     ON assignments(teacher_id)
     """
@@ -377,9 +560,9 @@ conn.execute(
 )
 
 
-# ---------------------------------------------------------
-# Initial university data
-# ---------------------------------------------------------
+# =========================================================
+# INITIAL DATA
+# =========================================================
 
 
 def _seed_default_group():
@@ -499,9 +682,9 @@ def _seed_app_settings():
     )
 
 
-# ---------------------------------------------------------
-# Legacy course migration
-# ---------------------------------------------------------
+# =========================================================
+# COURSE MIGRATION
+# =========================================================
 
 
 def _migrate_course_teachers():
@@ -516,14 +699,12 @@ def _migrate_course_teachers():
     ).fetchall()
 
     for course in rows:
-        if (
-            course["teacher_id"]
-            is not None
-        ):
+        if course["teacher_id"] is not None:
             continue
 
         teacher_name = (
-            course["teacher"] or ""
+            course["teacher"]
+            or ""
         ).strip()
 
         if not teacher_name:
@@ -587,10 +768,86 @@ def _migrate_course_groups():
         )
 
 
+# =========================================================
+# SCHEDULE MIGRATION
+# =========================================================
+
+
+def _migrate_schedule_groups():
+    rows = conn.execute(
+        """
+        SELECT
+          id,
+          group_id
+        FROM schedule_entries
+        """
+    ).fetchall()
+
+    for row in rows:
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO schedule_entry_groups (
+              schedule_entry_id,
+              group_id
+            )
+            VALUES (?, ?)
+            """,
+            (
+                row["id"],
+                row["group_id"],
+            ),
+        )
+
+
+def _migrate_schedule_teachers():
+    conn.execute(
+        """
+        UPDATE schedule_entries
+        SET teacher_id = (
+          SELECT c.teacher_id
+          FROM courses c
+          WHERE c.id = schedule_entries.course_id
+        )
+        WHERE teacher_id IS NULL
+        """
+    )
+
+
+def _migrate_replacement_types():
+    conn.execute(
+        """
+        UPDATE schedule_replacements
+        SET session_type = (
+          SELECT se.session_type
+          FROM schedule_entries se
+          WHERE se.id =
+            schedule_replacements.schedule_entry_id
+        )
+        WHERE session_type IS NULL
+           OR session_type = ''
+        """
+    )
+
+
+# =========================================================
+# RUN MIGRATIONS
+# =========================================================
+
+
 _seed_default_group()
+
 _migrate_demo_student()
+
 _migrate_student_admission_years()
+
 _seed_app_settings()
 
 _migrate_course_teachers()
+
 _migrate_course_groups()
+
+_migrate_schedule_groups()
+
+_migrate_schedule_teachers()
+
+_migrate_replacement_types()
