@@ -8,9 +8,16 @@ import '../models/theme_model.dart';
 import '../models/user_model.dart';
 import '../widgets/error_view.dart';
 
-class ScheduleScreen extends StatelessWidget {
+class ScheduleScreen extends StatefulWidget {
   const ScheduleScreen({super.key});
 
+  @override
+  State<ScheduleScreen> createState() {
+    return _ScheduleScreenState();
+  }
+}
+
+class _ScheduleScreenState extends State<ScheduleScreen> {
   static const weekdays = [
     'Monday',
     'Tuesday',
@@ -20,9 +27,14 @@ class ScheduleScreen extends StatelessWidget {
     'Saturday',
   ];
 
+  static const filterDays = ['All', ...weekdays];
+
+  String _selectedDay = 'All';
+
   @override
   Widget build(BuildContext context) {
     final model = context.watch<ScheduleModel>();
+
     final user = context.watch<UserModel>().user;
 
     return Scaffold(
@@ -57,9 +69,13 @@ class ScheduleScreen extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(Icons.calendar_month_outlined, size: 48),
+
             const SizedBox(height: 12),
+
             const Text('Schedule is not available.'),
+
             const SizedBox(height: 16),
+
             FilledButton.icon(
               onPressed: () {
                 context.read<ScheduleModel>().loadCurrent();
@@ -83,6 +99,12 @@ class ScheduleScreen extends StatelessWidget {
             : roleLabel == 'Administrator'
             ? 'University schedule'
             : 'Current schedule');
+
+    final visibleDays = _selectedDay == 'All' ? weekdays : [_selectedDay];
+
+    final filteredEntries = _selectedDay == 'All'
+        ? model.entries
+        : model.forDay(_selectedDay);
 
     return RefreshIndicator(
       onRefresh: () {
@@ -166,12 +188,40 @@ class ScheduleScreen extends StatelessWidget {
             ),
           ),
 
-          const SizedBox(height: 24),
+          const SizedBox(height: 18),
 
           // ===================================================
-          // EMPTY SCHEDULE
+          // DAY FILTER
           // ===================================================
-          if (model.entries.isEmpty)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: filterDays.map((day) {
+                final selected = day == _selectedDay;
+
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: FilterChip(
+                    label: Text(day),
+                    selected: selected,
+                    showCheckmark: selected,
+                    onSelected: (_) {
+                      setState(() {
+                        _selectedDay = day;
+                      });
+                    },
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+
+          const SizedBox(height: 22),
+
+          // ===================================================
+          // EMPTY
+          // ===================================================
+          if (filteredEntries.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 48),
               child: Column(
@@ -185,8 +235,11 @@ class ScheduleScreen extends StatelessWidget {
                   const SizedBox(height: 12),
 
                   Text(
-                    'No classes scheduled '
-                    'for this week.',
+                    _selectedDay == 'All'
+                        ? 'No classes scheduled '
+                              'for this week.'
+                        : 'No classes scheduled '
+                              'for $_selectedDay.',
                     style: theme.textTheme.bodyLarge,
                     textAlign: TextAlign.center,
                   ),
@@ -197,7 +250,7 @@ class ScheduleScreen extends StatelessWidget {
           // ===================================================
           // DAYS
           // ===================================================
-          ...weekdays.map((weekday) {
+          ...visibleDays.map((weekday) {
             return _DaySection(
               weekday: weekday,
               entries: model.forDay(weekday),
@@ -317,10 +370,6 @@ class _ScheduleCard extends StatelessWidget {
                   '${course.id}',
                 );
               },
-
-        // IMPORTANT:
-        // No Row with CrossAxisAlignment.stretch here.
-        // It causes infinite vertical constraints inside ListView.
         child: Container(
           decoration: BoxDecoration(
             border: Border(left: BorderSide(color: sessionColor, width: 6)),
@@ -329,10 +378,6 @@ class _ScheduleCard extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ===============================================
-              // TIME
-              // ===============================================
-
               Container(
                 width: 74,
                 padding: const EdgeInsets.symmetric(
@@ -368,9 +413,6 @@ class _ScheduleCard extends StatelessWidget {
 
               const SizedBox(width: 14),
 
-              // ===============================================
-              // CONTENT
-              // ===============================================
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
